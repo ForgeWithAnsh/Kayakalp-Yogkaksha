@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f6ef">
     <title>Kayakalp Yogkaksha</title>
-
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/profile.css">
-    
     <link rel="stylesheet" href="css/access.css">
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/home.css">
+    <link rel="stylesheet" href="css/progress.css">
     <script type="module" src="js/page-access.js"></script>
 </head>
 <body data-access="approved">
@@ -20,539 +21,144 @@
         </div>
     </section>
 
-    <!-- Animated Background -->
-    <div class="background">
-    </div>
-    
-    
-    
-    
-<div class="app-content">
-    
-    <!-- ==========================================
-     TOP NAVIGATION BAR
-========================================== -->
-<header class="top-navbar">
+    <header class="home-header">
+        <div class="home-header-inner">
+            <a class="site-brand" href="index.html">
+                <span class="site-mark" aria-hidden="true">ॐ</span>
+                <span>Kayakalp <span>Yogkaksha</span></span>
+            </a>
 
-    <!-- ========= Profile Card ========= -->
-    <a class="profile-card" id="profileCard" href="pages/profile.html">
-
-        <!-- Profile Image -->
-        <div class="profile-image">
-            <span class="profile-initial" id="homeProfileInitial" aria-hidden="true">K</span>
+            <div class="home-header-actions">
+                <button class="home-icon-button notification-btn" id="announcementButton" type="button" aria-label="Announcements">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>
+                    </svg>
+                </button>
+                <button class="home-icon-button" id="menuButton" type="button" aria-label="Open menu" aria-controls="sideDrawer" aria-expanded="false">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                        <path d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                </button>
+                <a class="home-account" id="profileCard" href="pages/profile.html" aria-label="My profile">
+                    <span class="home-avatar" id="homeProfileInitial" aria-hidden="true">K</span>
+                    <span class="home-account-name">My profile</span>
+                </a>
+            </div>
         </div>
+    </header>
 
-        <!-- User Information -->
-        <div class="profile-info">
-            <h2 class="profile-name">Kayakalp Yogkaksha</h2>
-            <p class="profile-subtitle">
-                Every breath is a new beginning.
-            </p>
+    <div class="drawer-overlay" id="drawerOverlay"></div>
+    <aside class="side-drawer home-drawer" id="sideDrawer" aria-labelledby="drawerTitle" inert>
+        <div class="home-drawer-header">
+            <h2 id="drawerTitle">Menu</h2>
+            <button class="home-icon-button" id="closeMenuButton" type="button" aria-label="Close menu">×</button>
         </div>
-
-    </a>
-
-
-    <!-- ========= Right Side Buttons ========= -->
-    <div class="nav-actions">
-
-        <!-- Notification Button -->
-        <button
-    class="icon-button notification-btn"
-    id="announcementButton"
-    aria-label="Announcements">
-
-            <!-- Bell Icon (SVG) -->
-            <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round">
-
-                <path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                <path d="M13.73 21a2 2 0 01-3.46 0"></path>
-
-            </svg>
-
-        </button>
-
-
-        <!-- Menu Button -->
-        <button
-            class="icon-button menu-btn"
-            id="menuButton"
-            aria-label="Open Menu">
-
-            <!-- Hamburger Icon (SVG) -->
-            <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round">
-
-                <line x1="3" y1="6" x2="21" y2="6"></line>
-                <line x1="3" y1="12" x2="21" y2="12"></line>
-                <line x1="3" y1="18" x2="21" y2="18"></line>
-
-            </svg>
-
-        </button>
-
-    </div>
-
-</header>
-
-
-<!-- ==========================================
-     GLASS OVERLAY
-========================================== -->
-<div class="drawer-overlay" id="drawerOverlay"></div>
-
-
-<!-- ==========================================
-     RIGHT SIDE DRAWER
-========================================== -->
-
-<aside
-    class="side-drawer"
-    id="sideDrawer">
-
-    <!-- Drawer Navigation -->
-
-    <nav class="drawer-menu">
-
-        <!-- ==========================================
-             MAIN MENU
-        ========================================== -->
-
-        <div class="drawer-main">
-
-    <!-- ==========================================
-         ABOUT HOSTS
-    ========================================== -->
-
-    <button
-        class="drawer-item"
-        id="aboutHostsButton">
-
-        <span class="drawer-icon">👥</span>
-
-        <span>About Hosts</span>
-
-    </button>
-
-
-    <!-- ==========================================
-         PROGRESS
-    ========================================== -->
-
-    <button
-        class="drawer-item"
-        id="progressButton">
-
-        <span class="drawer-icon">📈</span>
-
-        <span>Progress</span>
-
-    </button>
-
-
-    <!-- ==========================================
-         ATTENDANCE MANAGEMENT
-         ADMIN + HOST + MODERATOR
-    ========================================== -->
-
-    <button
-        class="drawer-item"
-        id="attendanceButton"
-        hidden>
-
-        <span class="drawer-icon">📋</span>
-
-        <span>Attendance</span>
-
-    </button>
-
-
-    <!-- ==========================================
-         ALL MEMBERS
-         EVERYONE
-    ========================================== -->
-
-    <button
-        class="drawer-item"
-        id="allMembersButton" hidden>
-
-        <span class="drawer-icon">👥</span>
-
-        <span>All Members</span>
-
-    </button>
-
-
-    <!-- ==========================================
-         ROUTINE
-    ========================================== -->
-
-    <button
-        class="drawer-item"
-        id="routineButton">
-
-        <span class="drawer-icon">📅</span>
-
-        <span>Routine</span>
-
-    </button>
-
-
-    <!-- ==========================================
-         YOGA ABHYAS
-    ========================================== -->
-
-    <button
-        class="drawer-item"
-        id="yogaButton">
-
-        <span class="drawer-icon">🧘</span>
-
-        <span>Yoga Abhyas</span>
-
-    </button>
-
-
-    <!-- ==========================================
-         SETTINGS
-    ========================================== -->
-
-    <button
-        class="drawer-item"
-        id="settingsButton">
-
-        <span class="drawer-icon">⚙️</span>
-
-        <span>Settings</span>
-
-    </button>
-
-</div>
-
-        <!-- ==========================================
-             BOTTOM MENU
-        ========================================== -->
-
-        <div class="drawer-bottom">
-
-            <button
-                class="drawer-item"
-                id="bugButton">
-
-                <span class="drawer-icon">🐞</span>
-
-                <span>Report an Issue</span>
-
-            </button>
-
-            <button
-    class="drawer-item"
-    id="aboutDeveloperButton">
-
-    <span class="drawer-icon">👨‍💻</span>
-
-    <span>About the Developer</span>
-
-</button>
-
-        </div>
-
-    </nav>
-
-</aside>
-
-
-<!-- ==========================================================
-     GREETING / IMPORTANT ANNOUNCEMENT CARD
-========================================================== -->
-
-<section class="greeting-section">
-
-    <div
-        class="greeting-card greeting-mode"
-        id="greetingCard">
-
-        <!-- Left Accent Line -->
-        <div
-            class="card-accent"
-            id="cardAccent">
-        </div>
-
-        <!-- Card Content -->
-        <div class="card-content">
-
-            <!-- Card Title -->
-            <h2
-                class="card-title"
-                id="cardTitle">
-                Welcome to Kayakalp Yogkaksha
-            </h2>
-
-            <!-- Card Message -->
-            <p
-                class="card-message"
-                id="cardMessage">
-                Every breath is a new beginning.
-            </p>
-
-        </div>
-
-    </div>
-
-</section>
-
-
-
-
-<!-- ==========================================================
-     ADMIN DASHBOARD
-========================================================== -->
-
-<section
-    id="adminDashboard"
-    class="admin-dashboard"
-    hidden>
-
-    <h2 class="dashboard-heading">
-
-        📊 Dashboard
-
-    </h2>
-
-
-    <!-- ======================================================
-         MEMBER STATUS
-    ======================================================= -->
-
-    <a class="dashboard-item" id="pendingRequestsCard" href="pages/member-requests.html" hidden>
-
-    <span class="dashboard-value"
-          id="pendingRequestCount">—</span>
-
-    <span class="dashboard-label">
-        Pending Requests
-    </span>
-
-</a>
-
-<a class="dashboard-item" id="allMembersCard" href="pages/all-members.html">
-
-    <span class="dashboard-value"
-          id="allMemberCount">—</span>
-
-    <span class="dashboard-label">
-        All Members
-    </span>
-
-</a>
-
-
-    <hr class="dashboard-divider">
-
-
-    <!-- ======================================================
-         TODAY'S LIVE SESSION
-    ======================================================= -->
-
-    <div class="dashboard-section">
-
-        <h3>
-
-            Today's Live Session
-
-        </h3>
-
-        <div class="dashboard-info">
-
-            <p>
-
-                Status
-
-            </p>
-
-            <span id="dashboardLiveStatus">
-
-                Not Started
-
+        <nav class="home-drawer-links" aria-label="Main navigation">
+            <a href="pages/about-hosts.html">About Hosts</a>
+            <a id="attendanceButton" href="pages/attendance.html" hidden>Attendance</a>
+            <a id="allMembersButton" href="pages/all-members.html" hidden>All Members</a>
+            <a href="pages/routine.html">Daily Routine</a>
+            <a href="pages/yoga-abhyas.html">Yoga Abhyas</a>
+            <a href="pages/settings.html">Settings</a>
+            <a href="pages/report-bug.html">Report an Issue</a>
+            <a href="pages/about-developer.html">About the Developer</a>
+        </nav>
+    </aside>
+
+    <main class="home-main" id="homeMain">
+        <section class="home-greeting" aria-labelledby="cardTitle">
+            <div class="home-greeting-copy">
+                <time class="home-date" id="homeDate"></time>
+                <h1 id="cardTitle">Welcome to Kayakalp Yogkaksha</h1>
+                <div class="home-greeting-links">
+                    <a class="home-primary-link" id="homeProgressLink" href="#progress" hidden>My Progress <span aria-hidden="true">↓</span></a>
+                    <a class="home-routine-link" href="pages/routine.html">Daily Routine <span aria-hidden="true">↗</span></a>
+                </div>
+            </div>
+            <div class="home-greeting-image" aria-hidden="true"></div>
+        </section>
+
+        <a id="homeAttendanceCard" class="home-attendance-card" href="pages/attendance.html" hidden>
+            <span class="attendance-shortcut-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="5" y="5" width="14" height="16" rx="2"/>
+                    <path d="M9 5V3h6v2M9 13l2 2 4-4"/>
+                </svg>
             </span>
-
-        </div>
-
-        <div class="dashboard-info">
-
-            <p>
-
-                Total Present
-
-            </p>
-
-            <span id="dashboardTotalPresent">—</span>
-
-        </div>
-
-        <div class="dashboard-info">
-
-            <p>Short attendance</p>
-            <span id="dashboardTotalShort">—</span>
-
-        </div>
-
-        <div class="dashboard-info">
-
-            <p>
-
-                Absent
-
-            </p>
-
-            <span id="dashboardAbsent">—</span>
-
-        </div>
-
-    </div>
-
-
-    <hr class="dashboard-divider">
-    
-
-
-
-    <!-- ======================================================
-         MONTH STATUS
-    ======================================================= -->
-
-    <div class="dashboard-section">
-
-        <h3>
-
-            This Month
-
-        </h3>
-
-        <div class="dashboard-info">
-
-            <p>
-
-                Total Classes
-
-            </p>
-
-            <span id="monthClasses">—</span>
-
-        </div>
-
-        <div class="dashboard-info">
-
-            <p>
-
-                Average Attendance
-
-            </p>
-
-            <span id="monthAttendance">—</span>
-
-        </div>
-
-    </div>
-
-</section>
-
-
-
-<!-- ==========================================================
-     LIVE YOGA CLASS SECTION
-========================================================== -->
-
-<section class="live-class-section">
-
-    <div class="live-class-card">
-
-        <!-- Live Status -->
-        <div class="live-status">
-
-            <span
-                class="live-indicator"
-                id="liveIndicator">
-            </span>
-
-            <span
-                class="live-status-text"
-                id="liveStatusText">
-                LIVE
-            </span>
-
-        </div>
-
-        <!-- Class Information -->
-        <div class="live-class-content">
-
-            <h2
-                class="live-class-title"
-                id="liveClassTitle">
-
-                Live Yoga Session
-
-            </h2>
-
-            <p
-                class="live-class-subtitle"
-                id="liveClassSubtitle">
-
-                Join today's guided yoga practice on Zoom.
-
-            </p>
-
-        </div>
-
-        <!-- Join Button -->
-        <button
-            class="join-live-button"
-            id="joinLiveButton"
-            type="button" disabled>
-
-            <span class="button-icon">
-                🧘
-            </span>
-
-            <span
-                class="button-text"
-                id="joinButtonText">
-
-                Join Live Class
-
-            </span>
-
-        </button>
-        <p id="liveClassMessage" class="live-class-message" role="status" hidden></p>
-        <a id="liveClassZoomLink" class="live-class-link" target="_blank" rel="noopener noreferrer" hidden>Open Zoom</a>
-
-    </div>
-
-</section>
-
-
-
-
-    </div>
-
-</div>
-
-
-</div>
-
-<script type="module" src="js/script.js"></script>
-
+            <span><strong>Class attendance</strong><span>Mark attendance or review saved records</span></span>
+            <span class="attendance-shortcut-arrow" aria-hidden="true">→</span>
+        </a>
+
+        <section class="home-dashboard" id="adminDashboard" aria-labelledby="dashboardTitle" hidden>
+            <h2 id="dashboardTitle">Staff Dashboard</h2>
+            <div class="home-dashboard-grid">
+                <section class="home-dashboard-card" aria-labelledby="dashboardMembersTitle">
+                    <h3 id="dashboardMembersTitle">Members</h3>
+                    <a class="dashboard-link" id="allMembersCard" href="pages/all-members.html">
+                        <span>Approved members</span><strong id="allMemberCount">—</strong>
+                    </a>
+                    <a class="dashboard-link" id="pendingRequestsCard" href="pages/member-requests.html" hidden>
+                        <span>Pending requests</span><strong id="pendingRequestCount">—</strong>
+                    </a>
+                </section>
+                <section class="home-dashboard-card" aria-labelledby="dashboardTodayTitle">
+                    <h3 id="dashboardTodayTitle">Today’s attendance</h3>
+                    <dl>
+                        <div><dt>Present</dt><dd id="dashboardTotalPresent">—</dd></div>
+                        <div><dt>Absent</dt><dd id="dashboardAbsent">—</dd></div>
+                    </dl>
+                </section>
+                <section class="home-dashboard-card" aria-labelledby="dashboardMonthTitle">
+                    <h3 id="dashboardMonthTitle">This month</h3>
+                    <dl>
+                        <div><dt>Class days recorded</dt><dd id="monthClasses">—</dd></div>
+                        <div><dt>Present among recorded results</dt><dd id="monthAttendance">—</dd></div>
+                    </dl>
+                </section>
+            </div>
+        </section>
+
+        <section class="home-progress" id="progress" aria-labelledby="homeProgressTitle" hidden>
+            <h2 id="homeProgressTitle">My Progress</h2>
+            <p class="progress-message" id="progressStatus" role="status">Loading your progress…</p>
+            <button class="progress-button" id="retryProgress" type="button" hidden>Try again</button>
+
+            <div class="progress-layout" id="progressDetails" hidden>
+                <dl class="progress-overview">
+                    <div><dt>Current streak</dt><dd id="homeProgressStreak"></dd></div>
+                    <div><dt>Today’s attendance</dt><dd><span class="progress-badge" id="homeProgressAttendance"></span></dd></div>
+                </dl>
+
+                <section class="progress-card" aria-labelledby="monthlyProgressTitle">
+                    <h3 id="monthlyProgressTitle">This month</h3>
+                    <dl class="progress-metrics">
+                        <div><dt>Present / marked</dt><dd id="monthlyAttendance"></dd></div>
+                    </dl>
+                </section>
+
+                <section class="progress-card" aria-labelledby="lifetimeProgressTitle">
+                    <h3 id="lifetimeProgressTitle">Lifetime stats</h3>
+                    <dl class="progress-metrics">
+                        <div><dt>Sessions attended</dt><dd id="lifetimeSessions"></dd></div>
+                        <div><dt>Longest streak</dt><dd id="longestStreak"></dd></div>
+                    </dl>
+                </section>
+
+                <section class="progress-card progress-history" aria-labelledby="attendanceHistoryTitle">
+                    <h3 id="attendanceHistoryTitle">Attendance history</h3>
+                    <p class="progress-message" id="attendanceHistoryStatus" hidden>No class dates are available yet.</p>
+                    <ul class="attendance-history" id="attendanceHistory"></ul>
+                    <button class="progress-button" id="moreAttendance" type="button" hidden>Show more dates</button>
+                </section>
+
+                <section class="progress-card" aria-labelledby="progressAchievementsTitle">
+                    <h3 id="progressAchievementsTitle">Achievements</h3>
+                    <ul class="progress-achievements" id="progressAchievements"></ul>
+                </section>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="js/script.js"></script>
 </body>
 </html>
