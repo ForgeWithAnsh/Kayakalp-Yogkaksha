@@ -2,10 +2,7 @@ import { loadAttendanceDay, saveAttendanceDay } from "./attendance-data.js";
 import {
     attendanceLabels,
     describeAttendance,
-    describeAttendanceDuration,
-    getAttendanceDuration,
-    getAttendanceStatus,
-    manualStatuses
+    getAttendanceStatus
 } from "./attendance-model.js";
 import { getSessionDate } from "./date.js";
 import { checkSession } from "./session.js";
@@ -30,16 +27,12 @@ const search = byId("attendance-search");
 const statusFilter = byId("attendance-status-filter");
 const markButton = byId("mark-attendance");
 const editBar = byId("attendance-edit-bar");
-const source = byId("attendance-source");
 const draftCount = byId("attendance-draft-count");
 const cancelButton = byId("cancel-attendance");
 const saveButton = byId("save-attendance");
-
-const sessionMessages = {
-    active: ["Live class is active", "The summary shows recorded results so far."],
-    ended: ["Live class has ended", "Members without an attendance record are shown as unmarked."],
-    none: ["Live class has not started", "You can record attendance for a physical class."]
-};
+const bulkAttendance = byId("attendance-bulk");
+const unmarkedOption = bulkAttendance.querySelector('[value="unmarked"]');
+const maxChanges = 400;
 
 function showMessage(text = "", isError = false) {
     message.hidden = !text;
@@ -76,19 +69,15 @@ function makeRows({ members, records }, selectedDate, moderator) {
     return rows.sort((a, b) => a.member.fullName.localeCompare(b.member.fullName));
 }
 
-function renderSummary(session, rows) {
-    const [title, detail] = Object.hasOwn(sessionMessages, session?.status)
-        ? sessionMessages[session.status]
-        : sessionMessages.none;
-    byId("session-status-title").textContent = title;
-    byId("session-status-message").textContent = detail;
-
-    const counts = { present: 0, short: 0, absent: 0 };
+function renderSummary(rows) {
+    const counts = { present: 0, absent: 0, unmarked: 0 };
     for (const { record } of rows) {
         const status = getAttendanceStatus(record);
-        if (Object.hasOwn(counts, status)) counts[status] += 1;
+        counts[Object.hasOwn(counts, status) ? status : "unmarked"]++;
     }
 
+    byId("session-status-title").textContent = "Manual attendance";
+    byId("session-status-message").textContent = "Unmarked members stay unmarked until staff save a result.";
     for (const [status, count] of Object.entries(counts)) {
         byId(`attendance-${status}`).textContent = count;
     }
@@ -118,7 +107,6 @@ function openAttendance(user) {
     const draft = new Map();
     const knownLocations = new Set();
     let rows = [];
-    let daySession = null;
     let page = 0;
     let requestId = 0;
     let loading = false;
@@ -139,17 +127,25 @@ function openAttendance(user) {
         return rows.filter(({ member, record }) => (record?.park || member.park) === park);
     }
 
+    function unmarkedRows() {
+        return scopedRows().filter(({ member, record, editable }) => (
+            editable && !draft.has(member.uid) && getAttendanceStatus(record) === "unmarked"
+        ));
+    }
+
     function renderControls() {
+        const canMark = loaded && scopedRows().some(({ editable }) => editable);
         content.setAttribute("aria-busy", String(loading));
         date.disabled = moderator || editing;
         locationSelect.disabled = editing;
         refreshButton.disabled = loading || editing;
-        markButton.hidden = editing || !loaded || !scopedRows().some(({ editable }) => editable);
+        markButton.hidden = editing || !canMark;
         summary.hidden = !loaded;
         sessionCard.hidden = !loaded;
         editBar.hidden = !editing;
-        source.disabled = saving;
         cancelButton.disabled = saving;
+        bulkAttendance.disabled = saving || !canMark;
+        unmarkedOption.disabled = draft.size >= maxChanges || !unmarkedRows().length;
         saveButton.disabled = saving || draft.size === 0;
         saveButton.textContent = saving ? "Saving…" : "Save";
     }
@@ -161,6 +157,34 @@ function openAttendance(user) {
         if (draft.size) window.addEventListener("beforeunload", preventDiscard);
         else window.removeEventListener("beforeunload", preventDiscard);
         renderControls();
+    }
+
+    function buildRowToggle(member, savedStatus, canEdit) {
+        const toggle = document.createElement("button");
+        toggle.className = "attendance-toggle";
+        toggle.type = "button";
+        toggle.setAttribute("role", "switch");
+        toggle.setAttribute("aria-label", `Present for ${member.fullName}`);
+        const track = appendText(toggle, "span", "", "attendance-toggle-track");
+        track.setAttribute("aria-hidden", "true");
+
+        function renderStatus() {
+            const status = draft.get(member.uid) ?? savedStatus;
+            toggle.dataset.status = status;
+            toggle.setAttribute("aria-checked", String(status === "present"));
+            toggle.setAttribute("aria-description", `Attendance status: ${attendanceLabels[status]}`);
+            toggle.disabled = !canEdit || saving;
+        }
+
+        toggle.addEventListener("click", () => {
+            const status = toggle.dataset.status === "present" ? "absent" : "present";
+            if (status === savedStatus) draft.delete(member.uid);
+            else draft.set(member.uid, status);
+            renderStatus();
+            updateDraftCount();
+        });
+        renderStatus();
+        return toggle;
     }
 
     function buildRow({ member, record, editable }) {
@@ -176,44 +200,26 @@ function openAttendance(user) {
         const details = [
             member.memberId,
             record?.park || member.park,
-            describeAttendance(record),
-            describeAttendanceDuration(getAttendanceDuration(record))
+            describeAttendance(record)
         ];
         appendText(info, "span", details.filter(Boolean).join(" · "));
 
-        const status = getAttendanceStatus(record);
-        const badge = appendText(card, "span", attendanceLabels[status], "attendance-badge");
-        badge.dataset.status = status;
-
-        if (editing && editable) {
-            const field = card.appendChild(document.createElement("label"));
-            field.className = "attendance-field";
-            appendText(field, "span", "Set status");
-            const select = field.appendChild(document.createElement("select"));
-            select.setAttribute("aria-label", `Set attendance for ${member.fullName}`);
-            select.add(new Option("Keep current", ""));
-            for (const value of manualStatuses) {
-                select.add(new Option(attendanceLabels[value], value));
-            }
-            select.value = draft.get(member.uid) ?? "";
-            select.disabled = saving;
-            select.addEventListener("change", () => {
-                if (select.value) draft.set(member.uid, select.value);
-                else draft.delete(member.uid);
-                updateDraftCount();
-            });
-        }
+        card.append(buildRowToggle(member, getAttendanceStatus(record), editing && editable));
         return card;
     }
 
-    function renderRows() {
+    function filterRows(locationRows) {
         const term = search.value.trim().toLowerCase();
-        const locationRows = scopedRows();
-        const filtered = locationRows.filter(({ member, record }) => {
+        return locationRows.filter(({ member, record }) => {
             const searchable = `${member.fullName} ${member.memberId ?? ""}`.toLowerCase();
             const status = getAttendanceStatus(record);
             return searchable.includes(term) && (!statusFilter.value || statusFilter.value === status);
         });
+    }
+
+    function renderRows() {
+        const locationRows = scopedRows();
+        const filtered = filterRows(locationRows);
         const pageCount = Math.ceil(filtered.length / pageSize);
         page = Math.max(0, Math.min(page, pageCount - 1));
         const start = page * pageSize;
@@ -256,9 +262,8 @@ function openAttendance(user) {
             const data = await loadAttendanceDay({ date: selectedDate, park: moderator ? user.park : null });
             if (ticket !== requestId) return;
             rows = makeRows(data, selectedDate, moderator);
-            daySession = data.session;
             updateLocations(data);
-            renderSummary(daySession, scopedRows());
+            renderSummary(scopedRows());
             loaded = true;
             showMessage(successMessage);
         } catch (error) {
@@ -283,10 +288,18 @@ function openAttendance(user) {
 
     markButton.addEventListener("click", () => {
         editing = true;
-        source.value = "offline";
+        const defaults = filterRows(scopedRows()).filter(({ record, editable }) => (
+            editable && getAttendanceStatus(record) !== "absent"
+        ));
+        if (defaults.length <= maxChanges) {
+            for (const { member } of defaults) draft.set(member.uid, "absent");
+        }
         updateDraftCount();
+        if (defaults.length > maxChanges) {
+            draftCount.textContent = `Over ${maxChanges} rows match. Cancel and narrow the filters before choosing Mark attendance again.`;
+        }
         renderRows();
-        list.querySelector("select")?.focus();
+        list.querySelector(".attendance-toggle")?.focus();
     });
 
     cancelButton.addEventListener("click", () => {
@@ -295,10 +308,45 @@ function openAttendance(user) {
         markButton.focus();
     });
 
+    bulkAttendance.addEventListener("change", () => {
+        const choice = bulkAttendance.value;
+        bulkAttendance.value = "";
+        if (!choice) return;
+
+        const unmarkedOnly = choice === "unmarked";
+        const status = unmarkedOnly ? "absent" : choice;
+        const candidates = unmarkedOnly ? unmarkedRows() : scopedRows().filter(({ editable }) => editable);
+        const changes = candidates.filter(({ record }) => getAttendanceStatus(record) !== status);
+        if (!unmarkedOnly && changes.length > maxChanges) {
+            const limit = `This action would change more than ${maxChanges} records. Choose a smaller location or mark members individually in batches.`;
+            if (editing) draftCount.textContent = limit;
+            else showMessage(limit, true);
+            return;
+        }
+
+        const selection = unmarkedOnly ? changes.slice(0, maxChanges - draft.size) : changes;
+        const area = moderator ? user.park : (locationSelect.value || "all locations");
+        const group = unmarkedOnly ? "unmarked members" : "all editable members";
+        const replacement = !unmarkedOnly && draft.size ? " This replaces your current draft." : "";
+        if (!selection.length && !replacement) {
+            if (editing) draftCount.textContent = "No attendance changes needed.";
+            else showMessage("No attendance changes needed.");
+            return;
+        }
+        if (!window.confirm(`Mark ${group} ${attendanceLabels[status]} for ${area} on ${selectedDate} (${selection.length} to save)? This includes rows outside your filters.${replacement}`)) return;
+        editing = true;
+        showMessage();
+        if (!unmarkedOnly) draft.clear();
+        for (const { member } of selection) draft.set(member.uid, status);
+        updateDraftCount();
+        if (selection.length < changes.length) draftCount.textContent += ". Save this batch before marking more.";
+        renderRows();
+    });
+
     saveButton.addEventListener("click", async () => {
         if (saving || draft.size === 0) return;
-        if (draft.size > 400) {
-            draftCount.textContent = "Save up to 400 changes at a time.";
+        if (draft.size > maxChanges) {
+            draftCount.textContent = `Save up to ${maxChanges} changes at a time.`;
             return;
         }
         const changes = rows.filter(({ member }) => draft.has(member.uid)).map(({ member, record }) => {
@@ -306,7 +354,7 @@ function openAttendance(user) {
             return {
                 uid: member.uid,
                 status: draft.get(member.uid),
-                source: source.value,
+                source: "offline",
                 revision: timestamp ? `${timestamp.seconds}:${timestamp.nanoseconds}` : null
             };
         });
@@ -332,7 +380,7 @@ function openAttendance(user) {
     date.addEventListener("change", () => refresh());
     locationSelect.addEventListener("change", () => {
         page = 0;
-        renderSummary(daySession, scopedRows());
+        renderSummary(scopedRows());
         renderControls();
         renderRows();
     });

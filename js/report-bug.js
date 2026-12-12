@@ -40,9 +40,6 @@ const issueDescription =
 const device =
     document.getElementById("device");
 
-const attachButton =
-    document.getElementById("attachButton");
-
 const submitButton =
     document.getElementById("submitButton");
 
@@ -101,25 +98,6 @@ popupOverlay.addEventListener("click", function(event){
         popupOverlay.classList.remove("show");
 
     }
-
-});
-
-
-/* ==========================================================
-   ATTACH SCREENSHOT
-========================================================== */
-
-attachButton.addEventListener("click", function(){
-
-    showPopup(
-
-        "📷",
-
-        "Coming Soon",
-
-        "Screenshot attachment will be available in a future update."
-
-    );
 
 });
 

@@ -1,7 +1,6 @@
 import {
     collection,
     doc,
-    getDocFromServer,
     getDocsFromServer,
     query,
     where
@@ -21,16 +20,14 @@ export async function loadAttendanceDay({ date, park }) {
         ...locationFilters
     );
     const attendance = query(collection(sessionRef, "attendance"), ...locationFilters);
-    const [members, records, session] = await Promise.all([
+    const [members, records] = await Promise.all([
         getDocsFromServer(roster),
-        getDocsFromServer(attendance),
-        getDocFromServer(sessionRef)
+        getDocsFromServer(attendance)
     ]);
 
     return {
         members: documents(members),
-        records: documents(records),
-        session: session.data() ?? null
+        records: documents(records)
     };
 }
 

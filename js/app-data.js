@@ -1,37 +1,13 @@
 import {
-    addDoc, collection, doc, documentId, getDoc, getDocs, query,
-    serverTimestamp, setDoc, updateDoc, where
+    addDoc, collection, doc, documentId, getDocs, query,
+    serverTimestamp, updateDoc, where
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import {
     EmailAuthProvider, reauthenticateWithCredential, updatePassword
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
-import { auth, callFunction, db } from "./firebase.js";
+import { auth, callFunction, db, getMemberAttendance } from "./firebase.js";
 import { getSessionDate } from "./date.js";
 import { getAttendanceStatus } from "./attendance-model.js";
-
-export function parseZoomMeetingUrl(value) {
-    try {
-        const url = new URL(value);
-        if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
-        const zoomHost = ["zoom.us", "zoom.com"].some((domain) => (
-            url.hostname === domain || url.hostname.endsWith("." + domain)
-        ));
-        return zoomHost && /^\/j\/[^/]+\/?$/.test(url.pathname) && url.href.length <= 2048 ? url.href : null;
-    } catch {
-        return null;
-    }
-}
-
-export async function getLiveMeetingUrl() {
-    const snapshot = await getDoc(doc(db, "settings", "liveClass"));
-    return parseZoomMeetingUrl(snapshot.data()?.zoomMeetingUrl);
-}
-
-export async function saveLiveMeetingUrl(value) {
-    const zoomMeetingUrl = parseZoomMeetingUrl(value);
-    if (!zoomMeetingUrl) throw new Error("Enter a valid HTTPS Zoom meeting invitation.");
-    await setDoc(doc(db, "settings", "liveClass"), { zoomMeetingUrl }, { merge: true });
-}
 
 export function updatePersonalProfile(uid, profile) {
     return updateDoc(doc(db, "users", uid), profile);
@@ -54,29 +30,21 @@ export function submitBugReport(uid, report) {
 }
 
 function countsAsClass(session) {
-    return session.status === "ended" || session.hasPhysicalAttendance === true;
+    return session.status === "ended" || session.hasPhysicalAttendance === true || session.hasManualAttendance === true;
 }
 
 export function getMonthlyClassStats() {
     return callFunction("getDashboardStatistics");
 }
 
-export async function getRecordedAttendanceCounts(date, session) {
-    const attendanceRead = getDocs(collection(db, "sessions", date, "attendance"));
-    const summaryRead = session?.status === "ended"
-        ? getDoc(doc(db, "sessions", date, "statistics", "summary"))
-        : Promise.resolve(null);
-    const [snapshot, summarySnapshot] = await Promise.all([attendanceRead, summaryRead]);
-    const attendance = snapshot.docs.map((item) => getAttendanceStatus(item.data()));
-    const summary = summarySnapshot?.data();
-    const summaryMatches = Number.isSafeInteger(summary?.eligible) && Number.isSafeInteger(summary?.absent) &&
-        summary.stale !== true &&
-        (summary.runId ?? null) === (session?.lastRunId ?? null);
-    return {
-        present: attendance.filter((status) => status === "present").length,
-        short: attendance.filter((status) => status === "short").length,
-        absent: summaryMatches ? summary.absent ?? null : null
-    };
+export async function getRecordedAttendanceCounts(date) {
+    const snapshot = await getDocs(collection(db, "sessions", date, "attendance"));
+    const counts = { present: 0, absent: 0 };
+    for (const entry of snapshot.docs) {
+        const status = getAttendanceStatus(entry.data());
+        if (Object.hasOwn(counts, status)) counts[status]++;
+    }
+    return counts;
 }
 
 function getMembershipDate(user) {
@@ -86,8 +54,7 @@ function getMembershipDate(user) {
     return Number.isFinite(date.getTime()) ? getSessionDate(date) : null;
 }
 
-export async function getPersonalAttendance(user) {
-    const today = getSessionDate();
+export async function getPersonalAttendance(user, today = getSessionDate()) {
     const start = getMembershipDate(user);
     const constraints = [where(documentId(), "<=", today)];
     if (start) constraints.push(where(documentId(), ">=", start));
@@ -97,10 +64,10 @@ export async function getPersonalAttendance(user) {
 
     // Limit concurrent reads. The user's own attendance is protected by document rules.
     for (let index = 0; index < days.length; index += 15) {
-        const batch = await Promise.all(days.slice(index, index + 15).map(async ({ id }) => {
-            const record = await getDoc(doc(db, "sessions", id, "attendance", user.uid));
-            return { date: id, record: record.data() };
-        }));
+        const batch = await Promise.all(days.slice(index, index + 15).map(async ({ id }) => ({
+            date: id,
+            record: await getMemberAttendance(user.uid, id)
+        })));
         rows.push(...batch);
     }
     return rows;

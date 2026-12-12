@@ -1,142 +1,368 @@
 import {
-    createAnnouncement,
-    deleteAnnouncement,
-    subscribeToAnnouncements,
-    updateAnnouncement
+    announcementViewerKey, deleteAnnouncement, loadAnnouncementMedia, markAnnouncementRead,
+    pinAnnouncement, setAnnouncementReaction, subscribeToAnnouncementReactions, subscribeToAnnouncementReads,
+    subscribeToAnnouncements, unloadAnnouncementMedia
 } from "./announcement-data.js";
-import { SESSION_TIME_ZONE } from "./date.js";
-import { checkSession } from "./session.js";
+import { initializeAnnouncementComposer } from "./announcement-composer.js";
+import { announcementReactions, canEditAnnouncement, isPinned, sortAnnouncements } from "./announcement-options.js";
+import { getSessionDate, SESSION_TIME_ZONE } from "./date.js";
+import { checkSession, goToPage } from "./session.js";
 
 const user = await checkSession().catch(() => null);
-if (user) initializeAnnouncements(user);
+if (user?.role === "visitor") goToPage("../pages/login.html");
+else if (user) initializeAnnouncements(user);
+
+function createPinEditor() {
+    const dialog = document.getElementById("announcementPinDialog");
+    const form = document.getElementById("announcementPinForm");
+    const date = document.getElementById("announcementPinDate");
+    const status = document.getElementById("announcementPinStatus");
+    const unpin = document.getElementById("unpinAnnouncementButton");
+    let announcementId;
+
+    async function save(pinnedUntil) {
+        const controls = [...form.elements];
+        for (const control of controls) control.disabled = true;
+        status.textContent = "Saving…";
+        try {
+            await pinAnnouncement(announcementId, pinnedUntil);
+            dialog.close();
+        } catch {
+            status.textContent = "Could not update the pin. Please try again.";
+        } finally {
+            for (const control of controls) control.disabled = false;
+        }
+    }
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        void save(new Date(date.value + "T23:59:59.999+05:30"));
+    });
+    unpin.addEventListener("click", () => void save(null));
+    document.getElementById("cancelAnnouncementPin").addEventListener("click", () => dialog.close());
+    return (announcement) => {
+        announcementId = announcement.id;
+        date.min = getSessionDate();
+        date.value = isPinned(announcement) ? getSessionDate(announcement.pinnedUntil.toDate()) : date.min;
+        unpin.hidden = !isPinned(announcement);
+        status.textContent = "";
+        dialog.showModal();
+    };
+}
+
+function installAnnouncementHold(card, open) {
+    let hold;
+    let start;
+    const cancel = () => {
+        clearTimeout(hold);
+        start = undefined;
+    };
+    const isControl = (target) => Boolean(target.closest("button, a, audio, video, .announcement-menu"));
+
+    card.addEventListener("pointerdown", (event) => {
+        cancel();
+        if (!event.isPrimary || event.pointerType === "mouse" || event.button !== 0 || isControl(event.target)) return;
+        start = { x: event.clientX, y: event.clientY };
+        hold = setTimeout(open, 500);
+    });
+    card.addEventListener("pointermove", (event) => {
+        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) cancel();
+    });
+    for (const event of ["pointerup", "pointercancel", "pointerleave"]) card.addEventListener(event, cancel);
+    card.addEventListener("contextmenu", (event) => {
+        if (isControl(event.target)) return;
+        event.preventDefault();
+        cancel();
+        open();
+    });
+    card.addEventListener("keydown", (event) => {
+        if (event.target !== card) return;
+        if (!["Enter", " ", "ContextMenu"].includes(event.key) && !(event.shiftKey && event.key === "F10")) return;
+        event.preventDefault();
+        open();
+    });
+}
 
 function initializeAnnouncements(user) {
     const list = document.getElementById("announcementsContainer");
     const template = document.getElementById("announcementCardTemplate");
     const status = document.getElementById("announcementStatus");
-    const editor = document.getElementById("announcementEditor");
-    const editorTitle = document.getElementById("announcementEditorTitle");
-    const form = document.getElementById("announcementForm");
-    const { title, message, important } = form.elements;
-    const submit = document.getElementById("sendAnnouncementButton");
-    const cancel = document.getElementById("cancelAnnouncementButton");
-    const formStatus = document.getElementById("announcementFormStatus");
+    const uid = announcementViewerKey(user);
     const canPublish = ["admin", "host"].includes(user.role);
-    const deleting = new Set();
+    const composer = canPublish ? initializeAnnouncementComposer(uid) : null;
+    const openPinEditor = canPublish ? createPinEditor() : null;
     const dateFormat = new Intl.DateTimeFormat("en-IN", {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone: SESSION_TIME_ZONE
+        dateStyle: "medium", timeStyle: "short", timeZone: SESSION_TIME_ZONE
     });
-    let editingId = null;
-    let saving = false;
-
-    editor.hidden = !canPublish;
-
-    function resetEditor() {
-        form.reset();
-        editor.open = false;
-        editorTitle.textContent = "New announcement";
-        submit.textContent = "Publish";
-        formStatus.textContent = "";
-        editingId = null;
-    }
-
-    function openEditor(announcement) {
-        if (saving || deleting.has(announcement.id)) return;
-
-        editingId = announcement.id;
-        editorTitle.textContent = "Edit announcement";
-        title.value = announcement.title ?? "";
-        message.value = announcement.message ?? "";
-        important.checked = Boolean(announcement.important);
-        submit.textContent = "Save changes";
-        formStatus.textContent = "";
-        editor.open = true;
-        title.focus();
-    }
-
-    function renderAnnouncements(announcements) {
-        const cards = announcements.map((announcement) => {
-            const card = template.content.firstElementChild.cloneNode(true);
-            const time = card.querySelector("time");
-            const date = announcement.createdAt?.toDate?.();
-            if (date) {
-                time.dateTime = date.toISOString();
-                time.textContent = dateFormat.format(date);
-            }
-
-            card.querySelector("h2").textContent = announcement.title;
-            card.querySelector(".announcement-message").textContent = announcement.message;
-
-            const canManage = canPublish && (user.role === "admin" || announcement.createdBy === user.uid);
-            card.querySelector(".announcement-actions").hidden = !canManage;
-            if (canManage) {
-                const deleteButton = card.querySelector(".delete-announcement");
-                deleteButton.disabled = deleting.has(announcement.id);
-                deleteButton.addEventListener("click", () => removeAnnouncement(announcement, deleteButton));
-                card.querySelector(".edit-announcement").addEventListener("click", () => openEditor(announcement));
-            }
-            return card;
-        });
-        list.replaceChildren(...cards);
-        status.textContent = cards.length ? "" : "No announcements have been posted.";
-    }
-
-    async function removeAnnouncement(announcement, button) {
-        const { id, title: announcementTitle } = announcement;
-        if (saving && editingId === id) return;
-        if (deleting.has(id) || !window.confirm("Delete “" + announcementTitle + "”?")) return;
-
-        deleting.add(id);
-        button.disabled = true;
-        try {
-            await deleteAnnouncement(id);
-            if (editingId === id) resetEditor();
-        } catch {
-            status.textContent = "Could not delete the announcement. Please try again.";
-        } finally {
-            deleting.delete(id);
-            button.disabled = false;
+    const cards = new Map();
+    const marking = new Set();
+    let announcements = [];
+    let readIds;
+    let loaded = false;
+    let feedError = false;
+    let activeMenu;
+    const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            cards.get(entry.target.dataset.announcementId)?.setVisibility(entry.intersectionRatio >= .01);
         }
+    }, { root: list.closest(".announcement-feed"), threshold: .01 });
+
+    function closeMenu() {
+        activeMenu?.hidePopover();
+        activeMenu = undefined;
     }
 
-    form.addEventListener("submit", async (event) => {
+    document.addEventListener("pointerdown", (event) => {
+        if (activeMenu && !activeMenu.contains(event.target)) closeMenu();
+    });
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !activeMenu) return;
         event.preventDefault();
-        if (!canPublish || saving) return;
+        closeMenu();
+    });
 
-        const content = {
-            title: title.value.trim(),
-            message: message.value.trim(),
-            important: important.checked
+    function createCard(initialAnnouncement) {
+        let announcement = initialAnnouncement;
+        const { id } = announcement;
+        const node = template.content.firstElementChild.cloneNode(true);
+        const find = (selector) => node.querySelector(selector);
+        node.dataset.announcementId = id;
+        const menu = find(".announcement-menu");
+        const time = find("time");
+        const labels = find(".announcement-labels");
+        const title = find(".announcement-title");
+        const message = find(".announcement-message");
+        const media = find(".announcement-media");
+        const reactions = find(".announcement-reactions");
+        const management = find(".announcement-management");
+        const edit = find(".edit-announcement");
+        const remove = find(".delete-announcement");
+        const pin = find(".pin-announcement");
+        const actionStatus = find(".announcement-action-status");
+        const readStatus = find(".announcement-read-status");
+        const urls = new Set();
+        let mediaGeneration = 0;
+        let stopReactions;
+        let selectedReaction;
+        let savingReaction = false;
+        let deleting = false;
+        let mediaKey;
+        let inView = false;
+
+        function clearMedia() {
+            mediaGeneration++;
+            for (const url of urls) URL.revokeObjectURL(url);
+            urls.clear();
+            media.replaceChildren();
+        }
+
+        function renderMedia() {
+            clearMedia();
+            const generation = mediaGeneration;
+            for (const kind of ["image", "audio"]) {
+                const path = announcement.media?.[kind];
+                if (!path) continue;
+                const slot = document.createElement("div");
+                slot.textContent = kind === "image" ? "Loading photo…" : "Loading voice message…";
+                media.append(slot);
+                loadAnnouncementMedia(path).then((blob) => {
+                    if (generation !== mediaGeneration) return;
+                    const item = document.createElement(kind === "image" ? "img" : "audio");
+                    if (kind === "audio") item.controls = true;
+                    else item.alt = "Photo attached to " + announcement.title;
+                    const url = URL.createObjectURL(blob);
+                    urls.add(url);
+                    item.src = url;
+                    slot.replaceChildren(item);
+                }).catch(() => {
+                    if (generation === mediaGeneration) slot.textContent = "Could not load this attachment.";
+                });
+            }
+        }
+
+        function updateMedia() {
+            const nextMediaKey = JSON.stringify(announcement.media ?? {});
+            if (nextMediaKey === mediaKey) return;
+            mediaKey = nextMediaKey;
+            renderMedia();
+        }
+
+        function markRead() {
+            if (!inView || !readIds || readIds.has(id) || marking.has(id)) return;
+            marking.add(id);
+            readStatus.textContent = "";
+            markAnnouncementRead(uid, id).catch(() => {
+                readStatus.textContent = "Could not mark as read. Scroll away and back to try again.";
+            }).finally(() => marking.delete(id));
+        }
+
+        function refreshReadState() {
+            node.dataset.unread = String(Boolean(readIds && !readIds.has(id)));
+            refreshLabels();
+            markRead();
+        }
+
+        function refreshLabels() {
+            labels.textContent = [
+                isPinned(announcement) && "Pinned",
+                announcement.important && "Important",
+                node.dataset.unread === "true" && "Unread"
+            ].filter(Boolean).join(" · ");
+        }
+
+        const reactionButtons = new Map();
+        for (const [choice, label] of Object.entries(announcementReactions)) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = label;
+            button.setAttribute("aria-pressed", "false");
+            button.addEventListener("click", async () => {
+                if (savingReaction) return;
+                savingReaction = true;
+                actionStatus.textContent = "";
+                try {
+                    await setAnnouncementReaction(id, uid, selectedReaction === choice ? null : choice);
+                } catch {
+                    actionStatus.textContent = "Could not save the reaction. Try again.";
+                } finally {
+                    savingReaction = false;
+                }
+            });
+            reactions.append(button);
+            reactionButtons.set(choice, button);
+        }
+
+        function watchReactions() {
+            stopReactions?.();
+            stopReactions = undefined;
+            if (!menu.matches(":popover-open")) return;
+            stopReactions = subscribeToAnnouncementReactions(id, (choices) => {
+                selectedReaction = choices.get(uid);
+                const counts = {};
+                for (const choice of choices.values()) counts[choice] = (counts[choice] ?? 0) + 1;
+                for (const [choice, button] of reactionButtons) {
+                    button.setAttribute("aria-pressed", String(selectedReaction === choice));
+                    button.textContent = announcementReactions[choice] + (counts[choice] ? " " + counts[choice] : "");
+                }
+            }, () => { actionStatus.textContent = "Could not load reactions."; });
+        }
+
+        menu.addEventListener("toggle", watchReactions);
+        find(".announcement-menu-close").addEventListener("click", closeMenu);
+        edit.addEventListener("click", () => {
+            closeMenu();
+            composer?.edit(announcement);
+        });
+        pin.addEventListener("click", () => {
+            closeMenu();
+            openPinEditor?.(announcement);
+        });
+        remove.addEventListener("click", async () => {
+            if (deleting || !window.confirm("Delete “" + announcement.title + "”?")) return;
+            remove.disabled = deleting = true;
+            try {
+                await deleteAnnouncement(id);
+                composer?.closeIfEditing(id);
+                void unloadAnnouncementMedia(Object.values(announcement.media ?? {}));
+            } catch {
+                actionStatus.textContent = "Could not delete the announcement. Please try again.";
+            } finally {
+                remove.disabled = deleting = false;
+            }
+        });
+        installAnnouncementHold(node, () => {
+            if (!node.isConnected || activeMenu === menu) return;
+            closeMenu();
+            node.focus({ preventScroll: true });
+            menu.showPopover();
+            activeMenu = menu;
+            reactions.querySelector("button")?.focus({ preventScroll: true });
+        });
+
+        return {
+            node,
+            refreshReadState,
+            setVisibility(visible) {
+                inView = visible;
+                if (inView) {
+                    updateMedia();
+                    markRead();
+                }
+            },
+            update(nextAnnouncement) {
+                announcement = nextAnnouncement;
+                node.dataset.priority = announcement.important ? "important" : "normal";
+                const date = announcement.createdAt?.toDate?.();
+                if (date) {
+                    time.dateTime = date.toISOString();
+                    time.textContent = dateFormat.format(date);
+                }
+                title.textContent = announcement.title;
+                message.textContent = announcement.message;
+                message.hidden = !announcement.message;
+                const canManage = canPublish && (user.role === "admin" || announcement.createdBy === uid);
+                edit.hidden = !canPublish || !canEditAnnouncement(announcement, uid);
+                pin.hidden = remove.hidden = !canManage;
+                management.hidden = edit.hidden && pin.hidden;
+                pin.textContent = isPinned(announcement) ? "Manage pin" : "Pin";
+                refreshReadState();
+                if (inView) updateMedia();
+            },
+            dispose() {
+                if (activeMenu === menu) closeMenu();
+                observer.unobserve(node);
+                clearMedia();
+                stopReactions?.();
+                node.remove();
+            }
         };
-        if (!content.title || !content.message) {
-            formStatus.textContent = "Enter a title and a message.";
-            return;
-        }
 
-        saving = true;
-        submit.disabled = true;
-        cancel.disabled = true;
-        formStatus.textContent = "Saving…";
-        try {
-            if (editingId) await updateAnnouncement(editingId, content);
-            else await createAnnouncement(content, user.uid);
-            resetEditor();
-        } catch {
-            formStatus.textContent = "Could not save the announcement. Please try again.";
-        } finally {
-            saving = false;
-            submit.disabled = false;
-            cancel.disabled = false;
-        }
-    });
-    cancel.addEventListener("click", resetEditor);
+    }
 
-    const unsubscribe = subscribeToAnnouncements(renderAnnouncements, () => {
-        status.textContent = "Could not load announcements. Reload the page to try again.";
+    function renderFeed() {
+        const ordered = sortAnnouncements(announcements);
+        const visible = new Set(ordered.map(({ id }) => id));
+        for (const [id, card] of cards) {
+            if (visible.has(id)) continue;
+            card.dispose();
+            cards.delete(id);
+        }
+        let previous;
+        for (const announcement of ordered) {
+            const { id } = announcement;
+            if (!cards.has(id)) {
+                const card = createCard(announcement);
+                cards.set(id, card);
+                observer.observe(card.node);
+            }
+            const card = cards.get(id);
+            card.update(announcement);
+            const next = previous ? previous.nextElementSibling : list.firstElementChild;
+            if (next !== card.node) list.insertBefore(card.node, next);
+            previous = card.node;
+        }
+        if (!feedError && loaded) status.textContent = ordered.length ? "" : "No announcements have been posted.";
+    }
+
+    const stopFeed = subscribeToAnnouncements((items) => {
+        announcements = items;
+        loaded = true;
+        renderFeed();
+    }, () => {
+        feedError = true;
+        status.textContent = "Could not load all announcements. Reload to try again.";
     });
+    const stopReads = subscribeToAnnouncementReads(uid, (ids) => {
+        readIds = ids;
+        for (const card of cards.values()) card.refreshReadState();
+    }, () => { status.textContent = "Could not load your unread indicators."; });
+    const expiry = setInterval(renderFeed, 15000);
     window.addEventListener("pagehide", (event) => {
-        if (!event.persisted) unsubscribe();
+        if (event.persisted) return;
+        stopFeed();
+        stopReads();
+        observer.disconnect();
+        clearInterval(expiry);
+        for (const card of cards.values()) card.dispose();
     });
 }

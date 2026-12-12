@@ -1,13 +1,14 @@
 import { renderProfilePhoto } from "./profile-photo.js";
 import { getPersonalAttendance } from "./app-data.js";
 import { checkSession, goToPage, signOutUser } from "./session.js";
-import { calculateProgress, formatPracticeTime } from "./statistics.js";
+import { calculateProgress } from "./statistics.js";
 
 const user = await checkSession().catch(() => null);
 if (user) initializeProfile(user);
 
 function initializeProfile(profile) {
     const byId = (id) => document.getElementById(id);
+    document.querySelector(".profile-card-large").dataset.profileRole = profile.role || "member";
     renderProfilePhoto(byId("profilePhoto"), profile.fullName, profile.photoDataUrl);
     const fields = {
         profileFullName: profile.fullName,
@@ -44,7 +45,6 @@ function initializeProfile(profile) {
         const stats = calculateProgress(rows);
         byId("totalAttendance").textContent = stats.totalSessions;
         byId("currentStreak").textContent = stats.currentStreak;
-        byId("practiceHours").textContent = formatPracticeTime(stats.totalSeconds);
     }).catch(() => {
         byId("profileStatsStatus").textContent = "Attendance is temporarily unavailable.";
     });

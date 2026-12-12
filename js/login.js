@@ -8,6 +8,20 @@ const password = byId("passwordInput");
 const submit = byId("loginButton");
 const status = byId("loginError");
 
+const loginMessages = new Map([
+    ["auth/invalid-credential", "Incorrect email or password."],
+    ["auth/user-not-found", "Incorrect email or password."],
+    ["auth/wrong-password", "Incorrect email or password."],
+    ["auth/invalid-email", "Enter a valid email address."],
+    ["auth/user-disabled", "This account is disabled. Contact the organizer."],
+    ["auth/operation-not-allowed", "Email and password sign-in is disabled. Contact the organizer."],
+    ["auth/unauthorized-domain", "Sign-in is unavailable on this website. Contact the organizer."],
+    ["auth/too-many-requests", "Too many attempts. Try again later."],
+    ["auth/network-request-failed", "Check your connection and try again."],
+    ["profile/missing", "Your registration is incomplete. Return to registration to finish it."],
+    ["permission-denied", "Sign-in succeeded, but we couldn’t access your profile. Contact the organizer."]
+]);
+
 setupPasswordVisibility(byId("togglePassword"), password);
 
 byId("loginForm").addEventListener("submit", async (event) => {
@@ -20,14 +34,8 @@ byId("loginForm").addEventListener("submit", async (event) => {
         await loginUser(email.value.trim(), password.value);
         routeAccount(await loadCurrentUser({ refresh: true }));
     } catch (error) {
-        const messages = {
-            "auth/invalid-credential": "Incorrect email or password.",
-            "auth/invalid-email": "Enter a valid email address.",
-            "auth/too-many-requests": "Too many attempts. Try again later.",
-            "auth/network-request-failed": "Check your connection and try again.",
-            "profile/missing": "Your registration is incomplete. Return to registration to finish it."
-        };
-        status.textContent = messages[error.code] || "We couldn’t sign you in. Try again.";
+        console.warn("Login failed", error.code ?? "unknown");
+        status.textContent = loginMessages.get(error.code) ?? "We couldn’t sign you in. Try again.";
     } finally {
         setSubmitBusy(submit, false);
     }

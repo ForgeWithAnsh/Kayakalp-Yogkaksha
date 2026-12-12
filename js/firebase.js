@@ -12,9 +12,7 @@ import {
     getDoc,
     getDocs,
     getFirestore,
-    onSnapshot,
     query,
-    runTransaction,
     serverTimestamp,
     setDoc,
     where
@@ -40,6 +38,7 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const functions = getFunctions(app);
 export const storage = getStorage(app);
+export const hostProfileOwnerKey = (user) => user.uid;
 export { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 
 export async function callFunction(name, payload) {
@@ -113,106 +112,24 @@ export async function updateMemberRole(uid, role) {
     return callFunction("setMemberRole", { uid, role });
 }
 
-export async function startAttendanceSession() {
-    const date = getSessionDate();
-    const sessionRef = doc(db, "sessions", date);
-    const runRef = doc(collection(sessionRef, "runs"));
-
-    return runTransaction(db, async (transaction) => {
-        const snapshot = await transaction.get(sessionRef);
-        const current = snapshot.data();
-        if (current?.status === "active") {
-            return { ...current, id: date };
-        }
-
-        const startedAt = serverTimestamp();
-        const session = {
-            status: "active",
-            startedAt,
-            endedAt: null,
-            durationSeconds: 0,
-            activeRunId: runRef.id,
-            lastRunId: runRef.id
-        };
-
-        transaction.set(runRef, { status: "active", startedAt, endedAt: null });
-        transaction.set(sessionRef, session, { merge: true });
-        return { ...session, id: date };
-    });
-}
-
-export function listenToAttendanceSession(callback, onError) {
-    let date;
-    let unsubscribe;
-
-    function subscribeForToday() {
-        const today = getSessionDate();
-        if (today === date) {
-            return;
-        }
-
-        unsubscribe?.();
-        date = today;
-        unsubscribe = onSnapshot(doc(db, "sessions", date), (snapshot) => {
-            callback(snapshot.exists() ? { ...snapshot.data(), id: snapshot.id } : null);
-        }, onError);
-    }
-
-    subscribeForToday();
-    const dateTimer = setInterval(subscribeForToday, 30_000);
-
-    return () => {
-        clearInterval(dateTimer);
-        unsubscribe?.();
-    };
-}
-
-// Ending a run records the server timestamp. Attendance finalization is independent.
-export async function endGlobalLiveClass({ date = getSessionDate(), runId } = {}) {
-    const sessionRef = doc(db, "sessions", date);
-
-    return runTransaction(db, async (transaction) => {
-        const snapshot = await transaction.get(sessionRef);
-        const current = snapshot.data();
-        if (current?.status === "ended") {
-            return { ...current, id: date };
-        }
-        if (current?.status !== "active") {
-            throw new Error("There is no active class to end for this date.");
-        }
-
-        const activeRunId = current.activeRunId ?? null;
-        if (runId !== undefined && activeRunId !== runId) {
-            throw new Error("The class has restarted. Check the current session before ending it.");
-        }
-
-        const updates = {
-            status: "ended",
-            endedAt: serverTimestamp(),
-            activeRunId: null
-        };
-
-        if (activeRunId) {
-            transaction.update(doc(sessionRef, "runs", activeRunId), {
-                status: updates.status,
-                endedAt: updates.endedAt
-            });
-        }
-
-        transaction.update(sessionRef, updates);
-        return { ...current, ...updates, id: date };
-    });
-}
-
 export async function getMemberAttendance(uid, date = getSessionDate()) {
     const snapshot = await getDoc(doc(db, "sessions", date, "attendance", uid));
     return snapshot.data() ?? null;
 }
 
 export const {
+    announcementViewerKey,
     createAnnouncement,
     deleteAnnouncement,
+    loadAnnouncementMedia,
+    markAnnouncementRead,
+    pinAnnouncement,
+    setAnnouncementReaction,
+    subscribeToAnnouncementReactions,
+    subscribeToAnnouncementReads,
     subscribeToAnnouncements,
     subscribeToImportantAnnouncements,
-    updateAnnouncement
-} = createAnnouncementRepository(db);
+    unloadAnnouncementMedia,
+    updateAnnouncement,
+    uploadAnnouncementMedia
+} = createAnnouncementRepository(db, storage);

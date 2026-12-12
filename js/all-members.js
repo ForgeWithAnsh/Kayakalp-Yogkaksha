@@ -87,6 +87,7 @@ function initializeMembers(user) {
     let saving = false;
 
     function renderProfile(member) {
+        profile.dataset.profileRole = member.role || "member";
         const birthDate = dateValue(member.dob);
         const joined = joinedDate(member);
         const values = {
@@ -118,6 +119,7 @@ function initializeMembers(user) {
 
     function createCard(member) {
         const card = template.content.firstElementChild.cloneNode(true);
+        card.dataset.profileRole = member.role || "member";
         const name = memberName(member);
         card.querySelector(".member-photo").textContent = name.charAt(0).toUpperCase();
         card.querySelector(".member-name").textContent = name;

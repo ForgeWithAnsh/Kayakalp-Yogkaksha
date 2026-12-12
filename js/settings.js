@@ -1,4 +1,3 @@
-import { getLiveMeetingUrl, saveLiveMeetingUrl } from "./app-data.js";
 import { listLocations, setLocationActive } from "./locations.js";
 import { checkSession, goToPage, isAdmin, signOutUser } from "./session.js";
 
@@ -23,7 +22,6 @@ if (user) {
 
 function initializeAdminSettings() {
     const admin = document.getElementById("adminSettings");
-    const meeting = document.getElementById("meetingUrl");
     const locationName = document.getElementById("newLocation");
     const locationList = document.getElementById("locationList");
     const status = document.getElementById("adminSettingsStatus");
@@ -57,27 +55,8 @@ function initializeAdminSettings() {
         }));
     }
 
-    getLiveMeetingUrl().then((url) => {
-        meeting.value = url ?? "";
-    }).catch(() => {
-        status.textContent = "We couldn’t load the Zoom link.";
-    });
     showLocations().catch(() => {
         status.textContent = "We couldn’t load locations.";
-    });
-
-    document.getElementById("meetingSettings").addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const button = event.submitter;
-        button.disabled = true;
-        try {
-            await saveLiveMeetingUrl(meeting.value);
-            status.textContent = "Zoom invitation saved.";
-        } catch {
-            status.textContent = "We couldn’t save the link. Check that it’s a valid Zoom invitation.";
-        } finally {
-            button.disabled = false;
-        }
     });
 
     document.getElementById("locationSettings").addEventListener("submit", async (event) => {

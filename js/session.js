@@ -1,4 +1,4 @@
-import { auth, db, listenToAttendanceSession } from "./firebase.js";
+import { auth, db } from "./firebase.js";
 import { signOut } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 
@@ -64,8 +64,6 @@ export const canManageAttendance = () => hasRole("admin", "host", "moderator");
 export const canViewAllAttendance = isManager;
 export const canModifyPastAttendance = isManager;
 export const canManageAllAttendance = isAdmin;
-export const canManageClass = isManager;
-export const canControlGlobalLiveSession = isAdmin;
 export const canCreateAnnouncement = isManager;
 export const canManageOwnAnnouncement = isManager;
 export const canDeleteOtherAnnouncements = isAdmin;
@@ -104,8 +102,4 @@ export async function signOutUser() {
     currentUser = null;
     profileUid = undefined;
     profileRequest = undefined;
-}
-
-export function listenForSessionEnd(callback, onError) {
-    return listenToAttendanceSession(callback, onError);
 }
