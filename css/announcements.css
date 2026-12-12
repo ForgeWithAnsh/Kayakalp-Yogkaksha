@@ -45,9 +45,7 @@
     margin-bottom: 14px;
 }
 
-.announcement-icon {
-    font-size: 1.35rem;
-}
+
 
 .announcement-date {
     color: #685445;
@@ -55,7 +53,7 @@
     text-align: right;
 }
 
-.announcement-card h2 {
+.announcement-title {
     color: #4d392a;
     font-size: 1.15rem;
     margin: 0 0 10px;
@@ -79,12 +77,7 @@
     display: none;
 }
 
-.announcement-editor summary {
-    padding-block: 5px;
-    color: #4d392a;
-    cursor: pointer;
-    font-weight: 600;
-}
+
 
 .announcement-editor form {
     display: grid;
@@ -92,7 +85,7 @@
     margin-top: 12px;
 }
 
-.announcement-editor input:not([type="checkbox"]),
+.announcement-editor input:not([type="file"]),
 .announcement-editor textarea {
     width: 100%;
     padding: 10px 12px;
@@ -107,12 +100,7 @@
     resize: vertical;
 }
 
-.announcement-important {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-}
+
 
 .announcement-actions {
     display: flex;
@@ -157,4 +145,198 @@
 .announcement-content :focus-visible {
     outline: 2px solid #9b2020;
     outline-offset: 3px;
+}
+
+.announcement-content {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    padding-bottom: 12px;
+}
+
+.announcement-header {
+    flex: none;
+}
+
+.announcement-feed {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.announcement-title {
+    display: block;
+}
+
+.announcement-card .announcement-message {
+    margin-top: 12px;
+}
+
+.announcement-card {
+    -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+    .announcement-card {
+        -webkit-user-select: none;
+        user-select: none;
+    }
+}
+
+.announcement-labels {
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.announcement-card[data-unread="true"] {
+    border-inline-start: 4px solid #2d7047;
+}
+
+.announcement-menu {
+    width: min(420px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 16px;
+    overflow: auto;
+    border: 1px solid var(--yoga-line);
+    border-radius: 16px;
+    background: var(--yoga-surface);
+    color: var(--yoga-ink);
+    box-shadow: 0 12px 36px rgb(17 39 27 / 22%);
+}
+
+.announcement-menu::backdrop {
+    background: rgb(17 39 27 / 12%);
+    pointer-events: none;
+}
+
+.announcement-menu-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.announcement-menu-header h3 {
+    font-size: 1rem;
+}
+
+.announcement-menu-close {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--yoga-control-line);
+    border-radius: 10px;
+    background: var(--yoga-surface);
+    color: var(--yoga-ink);
+    font-size: 1.3rem;
+}
+
+.announcement-menu .announcement-actions {
+    margin-block: 8px;
+}
+
+.announcement-reactions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.announcement-management {
+    padding-top: 10px;
+    border-top: 1px solid var(--yoga-line);
+}
+
+.announcement-reactions button[aria-pressed="true"] {
+    border-color: #2d7047;
+    background: #e5f0e8;
+}
+
+@media (max-width: 480px) {
+    .announcement-menu {
+        margin-block: auto max(12px, env(safe-area-inset-bottom));
+    }
+
+    .announcement-reactions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.announcement-editor {
+    flex: none;
+    max-height: 57dvh;
+    overflow-y: auto;
+    margin: 0;
+    padding: 12px;
+}
+
+.announcement-editor h2 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.announcement-editor form {
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.announcement-compose {
+    align-items: center;
+}
+
+.announcement-compose textarea {
+    flex: 1 1 12rem;
+    min-width: 0;
+    width: auto;
+}
+
+#announcementPriority {
+    border-color: #2d7047;
+    color: #235a38;
+}
+
+#announcementPriority[aria-pressed="true"] {
+    border-color: #ad2424;
+    color: #ad2424;
+}
+
+.announcement-media,
+.announcement-draft-attachment {
+    margin-top: 8px;
+}
+
+.announcement-media:empty {
+    display: none;
+}
+
+.announcement-media img,
+.announcement-draft-attachment img {
+    display: block;
+    max-width: 100%;
+    max-height: 22rem;
+    object-fit: contain;
+}
+
+.announcement-draft-attachment img {
+    max-height: 5rem;
+}
+
+.announcement-media audio,
+.announcement-draft-attachment audio {
+    width: min(100%, 320px);
+}
+
+.announcement-pin-dialog {
+    width: min(calc(100% - 24px), 420px);
+    padding: 20px;
+    border: 1px solid #a58d6c;
+    border-radius: 14px;
+    background: #fffdf8;
+    color: #4d392a;
+}
+
+.announcement-pin-dialog form {
+    display: grid;
+    gap: 10px;
+}
+
+.announcement-pin-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
 }

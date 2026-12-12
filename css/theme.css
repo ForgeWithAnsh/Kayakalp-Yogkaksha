@@ -1,0 +1,609 @@
+:root {
+    --yoga-paper: #f5f6ef;
+    --yoga-surface: #fffef9;
+    --yoga-ink: #1e3327;
+    --yoga-muted: #53665a;
+    --yoga-green: #24513c;
+    --yoga-green-dark: #143b2a;
+    --yoga-sage: #e7eee1;
+    --yoga-line: #d8e1d4;
+    --yoga-control-line: #a5b4a7;
+    --yoga-danger: #942e36;
+    --yoga-danger-bg: #f9e7e7;
+    --yoga-radius: 20px;
+    --yoga-shadow: 0 5px 18px rgb(37 67 46 / 6%);
+    --yoga-sans: "Segoe UI", system-ui, sans-serif;
+    --yoga-serif: Georgia, "Times New Roman", serif;
+    --yoga-photo: url("../assets/yoga-in-the-park.jpg");
+
+    --bg: var(--yoga-paper);
+    --bg-gradient: var(--yoga-sage);
+    --primary: var(--yoga-green);
+    --primary-dark: var(--yoga-green-dark);
+    --accent: #517b52;
+    --text: var(--yoga-ink);
+    --secondary: var(--yoga-muted);
+    --text-light: var(--yoga-muted);
+    --border: var(--yoga-line);
+    --card: var(--yoga-surface);
+    --overlay: rgb(17 39 27 / 30%);
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    background: var(--yoga-paper);
+}
+
+body {
+    margin: 0;
+    color: var(--yoga-ink);
+    font: 1rem/1.5 var(--yoga-sans);
+}
+
+h1,
+h2,
+h3 {
+    line-height: 1.18;
+}
+
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+}
+
+button:not(:disabled) {
+    cursor: pointer;
+}
+
+a {
+    color: var(--yoga-green);
+    text-underline-offset: .18em;
+}
+
+:focus-visible {
+    outline: 3px solid #437d58;
+    outline-offset: 3px;
+}
+
+.background,
+.backgroundGlow {
+    background: radial-gradient(ellipse at 90% 0%, #e5ede0 0, transparent 52%), var(--yoga-paper);
+    animation: none;
+}
+
+.background::before,
+.background::after {
+    content: none;
+}
+
+.access-status {
+    background: var(--yoga-paper);
+    color: var(--yoga-ink);
+    font-family: var(--yoga-sans);
+}
+
+.access-status__actions button {
+    background: var(--yoga-surface);
+    color: var(--yoga-green);
+    border-color: var(--yoga-control-line);
+}
+
+body :where([role="status"]):empty {
+    display: none;
+}
+
+:is(.profile-content, .edit-profile-content, .change-password-content, .report-content, .settings-content, .about-content) {
+    width: min(100%, 820px);
+    margin-inline: auto;
+}
+
+:is(.routine-content, .about-hosts-content, .yoga-content, .attendance-page, .all-members-page, .memberRequestsPage) {
+    width: min(100%, 1024px);
+    margin-inline: auto;
+}
+
+.announcement-content {
+    width: min(100%, 820px);
+}
+
+:is(.about-content, .about-hosts-content, .all-members-page, .announcement-content, .attendance-page, .change-password-content,
+    .edit-profile-content, .memberRequestsPage, .profile-content, .report-content, .routine-content, .settings-content, .yoga-content) {
+    color: var(--yoga-ink);
+    font-family: var(--yoga-sans);
+}
+
+:is(.about-header, .attendance-header, .announcement-header, .change-password-header, .edit-profile-header,
+    .hosts-header, .members-header, .profile-content .profile-header, .report-header, .routine-header, .settings-header,
+    .topBar, .yoga-header) {
+    border-bottom: 1px solid var(--yoga-line);
+    padding-block-end: clamp(13px, 2.8vw, 22px);
+    margin-block-end: clamp(18px, 3vw, 28px);
+}
+
+:is(.about-header, .attendance-header, .announcement-header, .change-password-header, .edit-profile-header,
+    .hosts-header, .members-header, .profile-content .profile-header, .report-header, .routine-header, .settings-header,
+    .topBar, .yoga-header, .waitingCard) h1 {
+    color: var(--yoga-ink);
+    font: 500 clamp(1.65rem, 4.7vw, 2.6rem)/1.12 var(--yoga-serif);
+    letter-spacing: -.035em;
+}
+
+body :is(.back-button, .backButton, .attendance-back) {
+    flex: 0 0 auto;
+    display: inline-grid;
+    place-items: center;
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    height: auto;
+    padding: 8px 12px;
+    border: 1px solid var(--yoga-control-line);
+    border-radius: 12px;
+    background: var(--yoga-surface);
+    color: var(--yoga-green);
+    box-shadow: none;
+    text-decoration: none;
+}
+
+body :is(.back-button, .backButton, .attendance-back):hover {
+    background: var(--yoga-sage);
+}
+
+:is(.announcement-card, .announcement-editor, .announcement-pin-dialog, .bio-popup, .developer-card, .detailsPopup,
+    .edit-form-section, .forgot-card, .info-card, .login-card, .logout-popup, .manage-popup, .member-card,
+    .member-profile-sheet, .password-card, .profile-card-large, .report-card, .requestCard, .routine-card, .settings-section,
+    .signup-card, .statistics-card, .waitingCard, .asana, .popup, .popup-card) {
+    border: 1px solid var(--yoga-line);
+    border-radius: var(--yoga-radius);
+    background: var(--yoga-surface);
+    color: var(--yoga-ink);
+    box-shadow: var(--yoga-shadow);
+}
+
+:is(.announcement-title, .developer-card h2, .info-title, .info-card h3, .form-section-title, .profile-fullname,
+    .requestName, .routine-card h2, .settings-section h2, .setting-item h3, .statistics-title, .asana h2) {
+    color: var(--yoga-ink);
+    font-weight: 650;
+}
+
+:is(.announcement-message, .announcement-date, .announcement-status, .host-branch, .host-experience,
+    .host-introduction, .hosts-status, .member-list-status, .requestCount, .setting-item p, .routine-status,
+    .info-label, .stat-label, .forgot-description, .login-description, .signup-description, .video-status) {
+    color: var(--yoga-muted);
+}
+
+:is(.input-group, .attendance-field, .member-filters, .bio-popup, .routine-edit-item, .settings-form, .report-card, .password-card) label,
+.input-group label {
+    color: var(--yoga-ink);
+    font-weight: 600;
+}
+
+:is(.input-group, .attendance-field, .member-filters, .bio-popup, .routine-edit-item, .settings-form,
+    .report-card, .password-card, .announcement-editor, .announcement-pin-dialog) :is(
+    input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea
+) {
+    min-width: 0;
+    min-height: 44px;
+    border-color: var(--yoga-control-line);
+    border-radius: 11px;
+    background: #fdfefb;
+    color: var(--yoga-ink);
+    font-size: 1rem;
+    box-shadow: none;
+}
+
+:is(.input-group, .attendance-field, .member-filters, .bio-popup, .routine-edit-item, .settings-form, .report-card,
+    .password-card, .announcement-editor, .announcement-pin-dialog) :is(input, select, textarea):focus {
+    border-color: var(--yoga-green);
+    box-shadow: 0 0 0 3px rgb(58 109 76 / 13%);
+}
+
+:is(.primary-button, .approveButton, .attendance-primary, .change-password-button, .edit-profile-button,
+    .routine-primary, .save-changes-button, .save-profile-button, .submit-button, .contact-link, .video-button,
+    .popup-button, .announcement-primary, :where(#goToLoginButton, #loaderRetry)) {
+    min-height: 44px;
+    border-color: var(--yoga-green);
+    background: var(--yoga-green);
+    color: #fff;
+    box-shadow: none;
+    font-weight: 650;
+}
+
+:is(.primary-button, .approveButton, .attendance-primary, .change-password-button, .edit-profile-button,
+    .routine-primary, .save-changes-button, .save-profile-button, .submit-button, .contact-link, .video-button,
+    .popup-button, .announcement-primary, :where(#goToLoginButton, #loaderRetry)):enabled:hover {
+    background: var(--yoga-green-dark);
+}
+
+.announcement-actions .announcement-primary {
+    background: var(--yoga-green);
+    color: #fff;
+    border-color: var(--yoga-green);
+}
+
+.announcement-actions .announcement-primary:hover {
+    background: var(--yoga-green-dark);
+}
+
+:is(.secondary-button, .attendance-secondary, .cancel-profile-button, .closePopupButton, .logout-cancel-button,
+    .requestDetailsButton, .routine-button:not(.routine-primary, .routine-remove), .settings-button, #refreshApprovalButton) {
+    min-height: 44px;
+    border-color: var(--yoga-control-line);
+    background: var(--yoga-sage);
+    color: var(--yoga-green-dark);
+    box-shadow: none;
+}
+
+:is(.logout-button, .logout-confirm-button, .rejectButton, .routine-remove) {
+    border-color: #ddb3b7;
+    background: var(--yoga-danger-bg);
+    color: var(--yoga-danger);
+    box-shadow: none;
+}
+
+:is(.login-error, .signup-error, [data-error="true"], .announcement-status[data-error="true"]) {
+    color: var(--yoga-danger);
+}
+
+:is(.forgot-password, .change-photo-button, .version-box strong, .stat-number, .member-id) {
+    color: var(--yoga-green);
+}
+
+:is(.profile-photo, .profile-preview, .edit-profile-photo, .developer-photo, .host-avatar, .request-avatar) {
+    background-color: var(--yoga-sage);
+    color: var(--yoga-green-dark);
+}
+
+:is(.info-row, .setting-item, .version-box, .routine-list li, .requestInfo, .detailRow, .detail-row) {
+    border-color: var(--yoga-line);
+}
+
+:is(.stat-box, .current-role-card, .session-status-card, .infoBox) {
+    border-color: var(--yoga-line);
+    background: var(--yoga-sage);
+}
+
+.announcement-card[data-priority="important"][data-unread="true"] {
+    border-inline-start-color: #a44248;
+}
+
+.announcement-card[data-priority="important"] .announcement-labels {
+    color: var(--yoga-danger);
+}
+
+.announcement-top {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    margin-block-end: 6px;
+}
+
+.announcement-title {
+    margin-block-end: 5px;
+}
+
+.announcement-actions button:not(.announcement-primary, #announcementPriority) {
+    border-color: var(--yoga-control-line);
+    color: var(--yoga-green-dark);
+}
+
+.announcement-actions .delete-announcement {
+    color: var(--yoga-danger);
+}
+
+.announcement-header,
+.attendance-header {
+    background: transparent;
+}
+
+:is(.attendance-member-card, .summary-item) {
+    border-color: var(--yoga-line);
+    background: var(--yoga-surface);
+}
+
+:is(.session-status-icon, .attendance-avatar) {
+    background: #dce8d8;
+    color: var(--yoga-green-dark);
+}
+
+.summary-item dt {
+    color: var(--yoga-muted);
+}
+
+.statistics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.stat-box {
+    padding: 10px 5px;
+}
+
+.stat-number {
+    font-size: clamp(1rem, 3vw, 1.5rem);
+    overflow-wrap: anywhere;
+}
+
+.profile-content .info-row {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 10px;
+}
+
+.profile-content .info-value {
+    max-width: none;
+    overflow-wrap: anywhere;
+}
+
+.requestCard .requestDetailsButton {
+    display: inline-flex;
+    align-items: center;
+    border: 0;
+    border-radius: 5px;
+    padding-inline: 0;
+    background: transparent;
+    color: var(--yoga-green-dark);
+    text-decoration: underline;
+    text-decoration-color: var(--yoga-control-line);
+    text-underline-offset: .2em;
+}
+
+.requestCard .requestDetailsButton:hover {
+    text-decoration-color: currentColor;
+}
+
+.profile-content .logout-text,
+.profile-content .logout-arrow {
+    color: var(--yoga-danger);
+}
+
+.attendance-edit-bar {
+    border-color: var(--yoga-line);
+    background: var(--yoga-surface);
+    color: var(--yoga-ink);
+}
+
+#hostsList,
+.yoga-library {
+    display: grid;
+    gap: 12px;
+    align-items: start;
+}
+
+.host-card,
+.host-card + .host-card {
+    padding: clamp(16px, 3vw, 26px);
+    border: 1px solid var(--yoga-line);
+    border-radius: var(--yoga-radius);
+    background: var(--yoga-surface);
+    box-shadow: var(--yoga-shadow);
+}
+
+.add-bio-button {
+    border-color: var(--yoga-control-line);
+    background: var(--yoga-sage);
+    color: var(--yoga-green);
+}
+
+.yoga-library .asana {
+    height: 100%;
+    margin: 0;
+    padding: 18px;
+}
+
+.video-status {
+    margin-block-end: 16px;
+}
+
+.routine-list {
+    font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 660px) {
+    #hostsList,
+    .yoga-library {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 960px) {
+    .yoga-library {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.account-page :is(.login-page, .signup-page) {
+    display: grid;
+    align-content: center;
+    align-items: stretch;
+    justify-content: stretch;
+    gap: 16px;
+    width: min(100%, 1040px);
+    margin-inline: auto;
+    padding: clamp(16px, 4vw, 42px);
+}
+
+.account-page .brand-section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    min-height: 220px;
+    margin: 0;
+    padding: clamp(20px, 4vw, 40px);
+    border-radius: 24px;
+    background: linear-gradient(0deg, rgb(12 34 23 / 91%), rgb(17 40 27 / 18%) 85%), var(--yoga-photo) 63% 51% / cover, #204934;
+    text-align: left;
+    animation: none;
+}
+
+.account-page .brand-section .brand-logo {
+    display: inline-grid;
+    place-items: center;
+    width: 45px;
+    height: 45px;
+    margin: 0 0 12px;
+    border: 1px solid rgb(255 255 255 / 60%);
+    border-radius: 12px;
+    background: #edf3e5;
+    color: var(--yoga-green);
+    font-size: 1.4rem;
+    box-shadow: none;
+}
+
+.account-page .brand-section h1 {
+    color: #fffef8;
+    font: 500 clamp(1.95rem, 5vw, 3.45rem)/1.02 var(--yoga-serif);
+    letter-spacing: -.04em;
+}
+
+.account-page :is(.login-card, .signup-card, .forgot-card) {
+    width: 100%;
+    max-width: none;
+    padding: clamp(20px, 4vw, 38px);
+    animation: none;
+    backdrop-filter: none;
+}
+
+.account-page :is(.login-greeting, .signup-greeting, .forgot-card h1) {
+    color: var(--yoga-ink);
+    font: 500 clamp(1.7rem, 4vw, 2.25rem)/1.1 var(--yoga-serif);
+    letter-spacing: -.025em;
+}
+
+.account-page .login-greeting {
+    margin-block-end: 18px;
+}
+
+.account-page .forgot-password button {
+    min-height: 44px;
+    color: var(--yoga-green);
+    font-weight: 650;
+}
+
+.account-page .divider {
+    color: var(--yoga-muted);
+}
+
+.account-page .divider::before,
+.account-page .divider::after {
+    background: var(--yoga-line);
+}
+
+.account-page :is(input, textarea)::placeholder {
+    color: var(--yoga-muted);
+}
+
+.account-page .forgot-page {
+    width: min(100%, 570px);
+    margin-inline: auto;
+}
+
+.account-page .forgot-logo {
+    background: var(--yoga-sage);
+    color: var(--yoga-green);
+    box-shadow: none;
+}
+
+@media (min-width: 775px) {
+    .account-page :is(.login-page, .signup-page) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 24px;
+    }
+
+    .account-page .signup-page {
+        align-items: start;
+    }
+
+    .account-page .signup-page .brand-section {
+        position: sticky;
+        top: 28px;
+        min-height: 460px;
+    }
+
+    .account-page .login-page .brand-section {
+        min-height: 510px;
+    }
+}
+
+.waitingCard .successCircle {
+    background: var(--yoga-sage);
+    color: var(--yoga-green-dark);
+    box-shadow: none;
+}
+
+.waitingCard :is(.subtitle, .description, .version) {
+    color: var(--yoga-muted);
+}
+
+body[data-access="rejected"] .successCircle {
+    background: var(--yoga-danger-bg);
+    color: var(--yoga-danger);
+}
+
+.app-loader h2 {
+    color: var(--yoga-green-dark);
+    font: 500 clamp(1.5rem, 4vw, 2.2rem)/1.2 var(--yoga-serif);
+}
+
+.app-loader {
+    min-height: 100svh;
+    height: auto;
+    background: radial-gradient(ellipse at 50% 30%, var(--yoga-sage), var(--yoga-paper) 70%);
+}
+
+.loader-mark {
+    display: grid;
+    width: 60px;
+    height: 60px;
+    place-items: center;
+    border-radius: 18px;
+    background: var(--yoga-green);
+    color: var(--yoga-surface);
+    font-size: 1.9rem;
+}
+
+#goToLoginButton,
+#loaderRetry {
+    border-color: var(--yoga-green);
+    background: var(--yoga-green);
+    color: #fff;
+}
+
+#loaderRetry,
+#loaderLogin,
+.legacy-progress a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--yoga-control-line);
+    border-radius: 12px;
+}
+
+.legacy-progress {
+    margin: 20vh auto 0;
+    padding: 20px;
+    text-align: center;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+    }
+}

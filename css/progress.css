@@ -1,347 +1,160 @@
-/* ==========================================================
-   PROGRESS PAGE
-========================================================== */
-
-.progress-content{
-
-    position:relative;
-
-    z-index:1;
-
-    padding:24px 22px 40px;
-
+.home-progress {
+    --progress-ink: var(--yoga-ink);
+    --progress-muted: var(--yoga-muted);
+    --progress-border: var(--yoga-line);
+    color: var(--progress-ink);
+    font-family: var(--yoga-sans);
 }
 
-
-/* ==========================================================
-   HEADER
-========================================================== */
-
-.progress-header{
-
-    display:flex;
-
-    align-items:center;
-
-    gap:18px;
-
-    margin-bottom:30px;
-
+.home-progress > h2 {
+    margin-block-end: 12px;
+    font-size: clamp(1.4rem, 4vw, 1.75rem);
+    letter-spacing: -.03em;
 }
 
-.progress-header h1{
-
-    color:#5B4636;
-
-    font-size:1.7rem;
-
-    font-weight:500;
-
-}
-
-
-/* ==========================================================
-   CURRENT STREAK
-========================================================== */
-
-.streak-card{
-
-    background:#FFFDF8;
-
-    border:1px solid #E6D3AF;
-
-    border-radius:22px;
-
-    padding:22px;
-
-    text-align:center;
-
-    margin-bottom:22px;
-
-    box-shadow:0 4px 14px rgba(0,0,0,.05);
-
-}
-
-.streak-icon{
-
-    font-size:2.2rem;
-
-    margin-bottom:10px;
-
-}
-
-.streak-card h2{
-
-    font-size:3rem;
-
-    color:#C62828;
-
-    margin:0;
-
-}
-
-.streak-card p{
-
-    margin:8px 0 2px;
-
-    color:#6B5745;
-
-    font-size:1rem;
-
-}
-
-.streak-card span{
-
-    color:#8A7258;
-
-    font-size:.95rem;
-
-}
-
-
-/* ==========================================================
-   MONTHLY SUMMARY
-========================================================== */
-
-.summary-section{
-
-    display:grid;
-
-    grid-template-columns:repeat(2,1fr);
-
-    gap:16px;
-
-    margin-bottom:22px;
-
-}
-
-.summary-card{
-
-    background:#FFFDF8;
-
-    border:1px solid #E6D3AF;
-
-    border-radius:20px;
-
-    padding:20px;
-
-    text-align:center;
-
-    box-shadow:0 4px 14px rgba(0,0,0,.05);
-
-}
-
-.summary-icon{
-
-    font-size:1.8rem;
-
-    margin-bottom:8px;
-
-}
-
-.summary-card h3{
-
-    color:#4D392A;
-
-    font-size:1.6rem;
-
-    margin:0 0 6px;
-
-}
-
-.summary-card p{
-
-    color:#6B5745;
-
-    margin:0;
-
-}
-
-
-/* ==========================================================
-   STATISTICS
-========================================================== */
-
-.stats-card{
-
-    background:#FFFDF8;
-
-    border:1px solid #E6D3AF;
-
-    border-radius:22px;
-
-    padding:20px;
-
-    margin-bottom:22px;
-
-    box-shadow:0 4px 14px rgba(0,0,0,.05);
-
-}
-
-.stats-card h2{
-
-    color:#4D392A;
-
-    margin:0;
-
-}
-
-.stats-card hr{
-
-    border:none;
-
-    border-top:1px solid #E6D3AF;
-
-    margin:16px 0;
-
-}
-
-.stat-row{
-
-    display:flex;
-
-    justify-content:space-between;
-
-    align-items:center;
-
-    margin-bottom:14px;
-
-    color:#6B5745;
-
-}
-
-.stat-row strong{
-
-    color:#4D392A;
-
-}
-
-
-/* ==========================================================
-   ACHIEVEMENTS
-========================================================== */
-
-.achievement-card{
-
-    background:#FFFDF8;
-
-    border:1px solid #E6D3AF;
-
-    border-radius:22px;
-
-    padding:20px;
-
-    box-shadow:0 4px 14px rgba(0,0,0,.05);
-
-}
-
-.achievement-card h2{
-
-    color:#4D392A;
-
-    margin:0;
-
-}
-
-.achievement-card hr{
-
-    border:none;
-
-    border-top:1px solid #E6D3AF;
-
-    margin:16px 0;
-
-}
-
-.achievement{
-
-    background:#FAF6EE;
-
-    border:1px solid #E6D3AF;
-
-    border-radius:16px;
-
-    padding:16px;
-
-    margin-bottom:14px;
-
-    color:#4D392A;
-
-    font-weight:500;
-
-}
-
-.achievement.locked{
-
-    opacity:.6;
-
-}
-
-.view-all-button{
-
-    width:100%;
-
-    margin-top:8px;
-
-    padding:14px;
-
-    border:none;
-
-    border-radius:16px;
-
-    background:#C62828;
-
-    color:#fff;
-
-    font-size:1rem;
-
-    cursor:pointer;
-
-}
-
-.view-all-button:active{
-
-    transform:scale(.98);
-
-}
-
-
-/* ==========================================================
-   MOBILE
-========================================================== */
-
-@media(max-width:600px){
-
-    .summary-section{
-
-        grid-template-columns:1fr;
-
-    }
-
-    .progress-header h1{
-
-        font-size:1.45rem;
-
-    }
-
-}
-.attendance-history {
+.progress-layout {
     display: grid;
-    gap: 8px;
-    padding: 0;
-    margin-block: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+
+.progress-overview {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    padding: clamp(14px, 3vw, 24px);
+    border-radius: 20px;
+    background: var(--yoga-green);
+    color: #fff;
+}
+
+.progress-overview > div + div {
+    border-inline-start: 1px solid #749783;
+    padding-inline-start: 14px;
+}
+
+.progress-overview dt {
+    color: #e0efe5;
+    font-size: .8125rem;
+}
+
+.progress-overview dd {
+    margin-block-start: 6px;
+    font-size: clamp(1.15rem, 4vw, 1.75rem);
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.progress-card {
+    min-width: 0;
+    padding: clamp(14px, 3vw, 22px);
+    border: 1px solid var(--progress-border);
+    border-radius: 18px;
+    background: var(--yoga-surface);
+    box-shadow: var(--yoga-shadow);
+}
+
+.progress-card h3 {
+    margin-block-end: 12px;
+    font-size: 1.05rem;
+}
+
+.progress-metrics {
+    display: grid;
+    gap: 10px;
+}
+
+.progress-metrics > div,
+.attendance-history > li,
+.progress-achievements > li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+}
+
+.progress-metrics dt,
+.progress-history-source,
+.progress-message {
+    color: var(--progress-muted);
+    font-size: .875rem;
+}
+
+.progress-metrics dd,
+.attendance-history time {
+    font-weight: 650;
+}
+
+.progress-history-source {
+    display: block;
+    margin-block-start: 3px;
+}
+
+.attendance-history,
+.progress-achievements {
     list-style: none;
 }
 
-.attendance-history li {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 4px 12px;
-    padding-block: 8px;
-    border-bottom: 1px solid #e9dacc;
+.attendance-history > li,
+.progress-achievements > li {
+    padding-block: 10px;
+    border-block-start: 1px solid var(--progress-border);
+    font-size: .9375rem;
 }
 
-.attendance-history time {
-    font-weight: 600;
+.progress-badge {
+    display: inline-block;
+    max-width: 100%;
+    border-radius: 999px;
+    padding: 4px 9px;
+    background: #edf1ed;
+    color: #3e5146;
+    font-size: .75rem;
+    font-weight: 650;
+    line-height: 1.3;
+}
+
+.progress-badge[data-status="present"] {
+    background: #d7efdb;
+    color: #174b2d;
+}
+
+.progress-badge[data-status="absent"] {
+    background: #fae0dd;
+    color: #842e2c;
+}
+
+.progress-button {
+    min-height: 44px;
+    margin-block-start: 8px;
+    padding: 8px 14px;
+    border: 1px solid #779483;
+    border-radius: 10px;
+    background: #f3f8f3;
+    color: #174b2d;
+    font: inherit;
+    font-size: .875rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.progress-button:hover {
+    background: #e4f0e4;
+}
+
+.progress-button:focus-visible {
+    outline: 2px solid #214b38;
+    outline-offset: 3px;
+}
+
+@media (min-width: 700px) {
+    .progress-layout {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+
+    .progress-overview {
+        grid-column: 1 / -1;
+    }
 }
