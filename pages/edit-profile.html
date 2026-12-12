@@ -16,6 +16,7 @@
 
     <link rel="stylesheet" href="../css/access.css">
     <script type="module" src="../js/page-access.js"></script>
+    <link rel="stylesheet" href="../css/theme.css">
 </head>
 
 <body data-access="approved">
@@ -98,14 +99,13 @@
 
 <section class="edit-photo-section">
 
-    <div class="edit-profile-photo">
-
-        <span class="profile-initial" id="editProfilePhoto" aria-hidden="true">K</span>
-    </div>
-    <label for="editPhotoInput">Change profile photo</label>
-    <input id="editPhotoInput" type="file" accept="image/jpeg,image/png,image/webp">
-
-    
+    <button class="change-photo-button" id="changeProfilePhotoButton" type="button">
+        <span class="edit-profile-photo" aria-hidden="true">
+            <span class="profile-initial" id="editProfilePhoto">K</span>
+        </span>
+        <span>Change profile photo</span>
+    </button>
+    <input id="editPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
 
 </section>
 
@@ -242,15 +242,11 @@
 
 <section class="save-profile-section">
 
-    <button
-        class="save-profile-button"
-        id="saveProfileButton"
-        type="button">
-
-        Save Changes
-
-    </button>
-        <p id="profileFormStatus" role="status"></p>
+    <div class="profile-form-actions">
+        <button class="cancel-profile-button" id="cancelProfileButton" type="button" hidden>Cancel</button>
+        <button class="save-profile-button" id="saveProfileButton" type="button" disabled>Save Changes</button>
+    </div>
+    <p id="profileFormStatus" role="status"></p>
 
 </section>
 

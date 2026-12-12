@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="../css/about-hosts.css">
     <link rel="stylesheet" href="../css/access.css">
     <script type="module" src="../js/page-access.js"></script>
+    <link rel="stylesheet" href="../css/theme.css">
 </head>
 <body data-access="approved">
     <section class="access-status" aria-label="Account access">
@@ -37,11 +38,14 @@
             <span class="host-avatar" aria-hidden="true"></span>
             <h2></h2>
             <p class="host-branch"></p>
+            <p class="host-age"></p>
             <p class="host-experience"></p>
             <p class="host-introduction"></p>
             <div class="host-actions" hidden>
                 <button class="edit-host" type="button">Edit</button>
                 <button class="delete-host" type="button">Remove</button>
+                <button class="move-host-up" type="button" hidden>Move up</button>
+                <button class="move-host-down" type="button" hidden>Move down</button>
             </div>
         </article>
     </template>
@@ -50,15 +54,32 @@
         <h2 id="hostEditorTitle">Add host profile</h2>
         <form id="hostForm">
             <fieldset>
+                <button class="host-photo-trigger" id="hostPhotoButton" type="button">
+                    <span class="host-avatar" id="hostPhotoPreview" aria-hidden="true"></span>
+                    <span>Change host photo</span>
+                </button>
+                <input id="hostPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+
                 <label for="hostNameInput">Name</label>
                 <input id="hostNameInput" name="hostName" maxlength="120" required>
+
+                <label for="hostAgeInput">Age</label>
+                <input id="hostAgeInput" name="hostAge" type="number" min="0" max="125" step="1" inputmode="numeric">
 
                 <label for="hostLocationInput">Location</label>
                 <input id="hostLocationInput" name="hostLocation" list="hostLocationOptions" maxlength="80">
                 <datalist id="hostLocationOptions"></datalist>
 
-                <label for="hostExperienceInput">Experience</label>
-                <input id="hostExperienceInput" name="hostExperience" maxlength="120">
+                <div class="host-experience-fields" role="group" aria-label="Experience">
+                    <div>
+                        <label for="hostExperienceYears">Years of experience</label>
+                        <input id="hostExperienceYears" type="number" name="hostYears" min="0" max="100" step="1" inputmode="numeric" required>
+                    </div>
+                    <div>
+                        <label for="hostExperienceMonths">Additional months</label>
+                        <input id="hostExperienceMonths" type="number" name="hostMonths" min="0" max="11" step="1" inputmode="numeric" required>
+                    </div>
+                </div>
 
                 <label for="hostIntroductionInput">Introduction</label>
                 <textarea id="hostIntroductionInput" name="hostIntroduction" maxlength="1000" rows="4"></textarea>

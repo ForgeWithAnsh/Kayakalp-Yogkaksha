@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="../css/attendance.css">
     <link rel="stylesheet" href="../css/access.css">
     <script type="module" src="../js/page-access.js"></script>
+    <link rel="stylesheet" href="../css/theme.css">
 </head>
 <body data-access="attendance">
     <section class="access-status" aria-label="Account access">
@@ -32,20 +33,6 @@
         <p id="attendance-message" class="attendance-message" role="status">Checking access…</p>
 
         <div id="attendance-content" hidden>
-            <div class="attendance-filters">
-                <label class="attendance-field">
-                    Date (IST)
-                    <input id="attendance-date" type="date" required>
-                </label>
-                <label id="attendance-location-filter" class="attendance-field">
-                    Location
-                    <select id="attendance-location">
-                        <option value="">All Locations</option>
-                    </select>
-                </label>
-                <button id="refresh-attendance" class="attendance-secondary" type="button">Refresh</button>
-            </div>
-
             <section class="attendance-summary-section" aria-labelledby="attendance-summary-title">
                 <h2 id="attendance-summary-title">Summary</h2>
                 <div id="session-status-card" class="session-status-card">
@@ -61,12 +48,12 @@
                         <dd id="attendance-present">—</dd>
                     </div>
                     <div class="summary-item">
-                        <dt>Short</dt>
-                        <dd id="attendance-short">—</dd>
-                    </div>
-                    <div class="summary-item">
                         <dt>Absent</dt>
                         <dd id="attendance-absent">—</dd>
+                    </div>
+                    <div class="summary-item">
+                        <dt>Unmarked</dt>
+                        <dd id="attendance-unmarked">—</dd>
                     </div>
                     <div class="summary-item">
                         <dt>Members</dt>
@@ -74,6 +61,29 @@
                     </div>
                 </dl>
             </section>
+
+            <div class="attendance-filters attendance-scope-filters">
+                <label class="attendance-field">
+                    Date (IST)
+                    <input id="attendance-date" type="date" required>
+                </label>
+                <label id="attendance-location-filter" class="attendance-field">
+                    Location
+                    <select id="attendance-location">
+                        <option value="">All Locations</option>
+                    </select>
+                </label>
+                <label class="attendance-field">
+                    Bulk attendance
+                    <select id="attendance-bulk" disabled>
+                        <option value="">Choose an action</option>
+                        <option value="present">Mark everyone Present</option>
+                        <option value="absent">Mark everyone Absent</option>
+                        <option value="unmarked">Mark unmarked Absent</option>
+                    </select>
+                </label>
+                <button id="refresh-attendance" class="attendance-secondary" type="button">Refresh</button>
+            </div>
 
             <section aria-labelledby="attendance-members-title">
                 <h2 id="attendance-members-title">Members</h2>
@@ -87,10 +97,7 @@
                         <select id="attendance-status-filter">
                             <option value="">All statuses</option>
                             <option value="present">Present</option>
-                            <option value="short">Short</option>
                             <option value="absent">Absent</option>
-                            <option value="active">Active</option>
-                            <option value="paused">Paused</option>
                             <option value="unmarked">Unmarked</option>
                         </select>
                     </label>
@@ -108,13 +115,6 @@
 
     <section id="attendance-edit-bar" class="attendance-edit-bar" aria-label="Attendance editing" hidden>
         <div class="attendance-edit-controls">
-            <label class="attendance-field">
-                Record as
-                <select id="attendance-source">
-                    <option value="offline">Physical attendance</option>
-                    <option value="manual">Manual correction</option>
-                </select>
-            </label>
             <p id="attendance-draft-count" role="status">No changes</p>
             <div class="attendance-edit-buttons">
                 <button id="cancel-attendance" class="attendance-secondary" type="button">Cancel</button>

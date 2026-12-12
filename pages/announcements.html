@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="../css/announcements.css">
     <link rel="stylesheet" href="../css/access.css">
     <script type="module" src="../js/page-access.js"></script>
+    <link rel="stylesheet" href="../css/theme.css">
 </head>
 <body data-access="approved">
     <section class="access-status" aria-label="Account access">
@@ -25,46 +26,75 @@
             <h1>Announcements</h1>
         </header>
 
-        <details class="announcement-editor" id="announcementEditor" hidden>
-            <summary id="announcementEditorTitle">New announcement</summary>
+        <section class="announcement-feed" aria-label="Announcements feed">
+            <p class="announcement-status" id="announcementStatus" role="status">Loading announcements…</p>
+            <div id="announcementsContainer"></div>
+        </section>
+
+        <section class="announcement-editor" id="announcementEditor" aria-labelledby="announcementEditorTitle" hidden>
+            <h2 id="announcementEditorTitle">New announcement</h2>
             <form id="announcementForm">
                 <label for="announcementTitle">Title</label>
                 <input id="announcementTitle" name="title" maxlength="120" required>
 
-                <label for="announcementText">Message</label>
-                <textarea id="announcementText" name="message" rows="4" maxlength="2000" required></textarea>
-
-                <label class="announcement-important">
-                    <input name="important" type="checkbox">
-                    Show on the home page
-                </label>
-
-                <div class="announcement-actions">
+                <div id="announcementDraftMedia"></div>
+                <div class="announcement-actions announcement-compose">
+                    <button id="announcementTemplatesButton" type="button" aria-expanded="false" aria-controls="announcementTemplates">Templates</button>
+                    <textarea id="announcementText" name="message" rows="2" maxlength="2000" aria-label="Message" placeholder="Write an announcement"></textarea>
+                    <button id="recordAnnouncement" type="button">Mic</button>
+                    <button id="attachAnnouncementPhoto" type="button">Photos</button>
+                    <button id="announcementPriority" type="button" aria-pressed="false">Normal</button>
                     <button class="announcement-primary" id="sendAnnouncementButton" type="submit">Publish</button>
-                    <button id="cancelAnnouncementButton" type="button">Cancel</button>
+                    <button id="cancelAnnouncementButton" type="button" hidden>Cancel</button>
                 </div>
+                <input id="announcementPhotoInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                <div class="announcement-actions" id="announcementTemplates" hidden></div>
                 <p class="announcement-status" id="announcementFormStatus" role="status"></p>
             </form>
-        </details>
-
-        <p class="announcement-status" id="announcementStatus" role="status">Loading announcements…</p>
-        <div id="announcementsContainer"></div>
+        </section>
     </main>
 
     <template id="announcementCardTemplate">
-        <article class="announcement-card">
-            <header class="announcement-top">
-                <span class="announcement-icon" aria-hidden="true">📢</span>
-                <time class="announcement-date"></time>
+        <article class="announcement-card" tabindex="0" aria-haspopup="dialog">
+            <header>
+                <h2 class="announcement-title"></h2>
+                <div class="announcement-top">
+                    <span class="announcement-labels"></span>
+                    <time class="announcement-date"></time>
+                </div>
             </header>
-            <h2></h2>
             <p class="announcement-message"></p>
-            <div class="announcement-actions" hidden>
-                <button class="edit-announcement" type="button">Edit</button>
-                <button class="delete-announcement" type="button">Delete</button>
+            <div class="announcement-media"></div>
+            <div class="announcement-menu" popover="manual" role="dialog" aria-label="Announcement options">
+                <div class="announcement-menu-header">
+                    <h3>Reactions</h3>
+                    <button class="announcement-menu-close" type="button" aria-label="Close announcement options">×</button>
+                </div>
+                <div class="announcement-actions announcement-reactions"></div>
+                <div class="announcement-actions announcement-management" hidden>
+                    <button class="edit-announcement" type="button" hidden>Edit</button>
+                    <button class="delete-announcement" type="button" hidden>Delete</button>
+                    <button class="pin-announcement" type="button" hidden>Pin</button>
+                </div>
+                <p class="announcement-status announcement-action-status" role="status"></p>
             </div>
+            <p class="announcement-status announcement-read-status" role="status"></p>
         </article>
     </template>
+
+    <dialog class="announcement-pin-dialog" id="announcementPinDialog" aria-labelledby="announcementPinTitle">
+        <form id="announcementPinForm">
+            <h2 id="announcementPinTitle">Pin announcement</h2>
+            <label for="announcementPinDate">Pin through this date (India time)</label>
+            <input id="announcementPinDate" type="date" required>
+            <div class="announcement-actions">
+                <button class="announcement-primary" type="submit">Pin announcement</button>
+                <button id="unpinAnnouncementButton" type="button">Unpin</button>
+                <button id="cancelAnnouncementPin" type="button">Cancel</button>
+            </div>
+            <p class="announcement-status" id="announcementPinStatus" role="status"></p>
+        </form>
+    </dialog>
 
     <script type="module" src="../js/announcements.js"></script>
 </body>
