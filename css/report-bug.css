@@ -120,6 +120,10 @@
 
 }
 
+.screenshot-status { margin-top: 7px; color: var(--yoga-muted); font-size: .9rem; }
+.screenshot-preview { width: min(100%, 520px); max-height: 360px; margin-top: 12px; border: 1px solid var(--yoga-line); border-radius: 12px; object-fit: contain; background: var(--yoga-paper); }
+.screenshot-preview[hidden] { display: none; }
+
 .report-card textarea{
 
     resize:vertical;

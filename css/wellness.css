@@ -1,0 +1,48 @@
+.wellness-content {
+    position: relative;
+    width: min(100% - 32px, 900px);
+    margin: 0 auto;
+    padding: 28px 0 64px;
+}
+
+.wellness-header { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+.wellness-back { display: grid; flex: 0 0 46px; place-items: center; width: 46px; height: 46px; border: 1px solid var(--yoga-line); border-radius: 50%; color: var(--yoga-green); text-decoration: none; background: var(--yoga-surface); font-size: 1.4rem; }
+.wellness-eyebrow { color: var(--yoga-muted); font-size: .78rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+.wellness-header h1 { margin: 2px 0; color: var(--yoga-ink); font: 500 clamp(1.8rem, 5vw, 2.5rem)/1.1 var(--yoga-serif); }
+.wellness-header p:last-child { color: var(--yoga-muted); }
+.wellness-panel { margin-bottom: 18px; padding: clamp(17px, 4vw, 26px); border: 1px solid var(--yoga-line); border-radius: 20px; background: var(--yoga-surface); box-shadow: var(--yoga-shadow); }
+.wellness-panel[hidden], .wellness-field[hidden], .wellness-preview[hidden] { display: none; }
+.wellness-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.wellness-panel h2 { color: var(--yoga-ink); font: 500 1.35rem/1.2 var(--yoga-serif); }
+.wellness-panel-heading p { margin-top: 4px; color: var(--yoga-muted); font-size: .92rem; }
+.wellness-panel-heading > .wellness-field { min-width: min(100%, 260px); }
+.wellness-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.wellness-field { display: grid; gap: 7px; color: var(--yoga-ink); font-size: .9rem; font-weight: 650; }
+.wellness-field input, .wellness-field select, .wellness-panel input[type="file"] { min-height: 46px; width: 100%; padding: 9px 11px; border: 1px solid var(--yoga-control-line); border-radius: 11px; background: #fff; color: var(--yoga-ink); font: 400 1rem var(--yoga-sans); }
+.wellness-field input::placeholder { color: #829087; }
+.wellness-proof { display: grid; gap: 8px; margin-top: 18px; }
+.wellness-proof > .wellness-field { margin-bottom: 0; }
+.wellness-help, .wellness-status { color: var(--yoga-muted); font-size: .9rem; }
+.wellness-preview { width: min(100%, 440px); max-height: 340px; border: 1px solid var(--yoga-line); border-radius: 12px; object-fit: contain; background: var(--yoga-paper); }
+.wellness-actions, .wellness-history-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wellness-actions { justify-content: flex-end; margin-top: 16px; }
+.wellness-primary, .wellness-secondary { min-height: 44px; padding: 9px 14px; border: 1px solid var(--yoga-control-line); border-radius: 11px; background: var(--yoga-surface); color: var(--yoga-green-dark); font: 650 .92rem var(--yoga-sans); }
+.wellness-primary { border-color: var(--yoga-green); background: var(--yoga-green); color: #fff; }
+.wellness-primary:disabled, .wellness-secondary:disabled { opacity: .55; cursor: default; }
+.wellness-status:empty { display: none; }
+.wellness-history { display: grid; gap: 10px; list-style: none; }
+.wellness-history-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px; border: 1px solid var(--yoga-line); border-radius: 13px; background: var(--yoga-paper); }
+.wellness-history-row time { color: var(--yoga-ink); font-weight: 700; }
+.wellness-history-row p { margin-top: 4px; color: var(--yoga-muted); font-size: .9rem; }
+.wellness-screenshot-dialog { position: fixed; inset: 0; width: min(calc(100% - 28px), 760px); max-height: min(92vh, 820px); margin: auto; padding: 16px; border: 1px solid var(--yoga-line); border-radius: 18px; background: var(--yoga-surface); }
+.wellness-screenshot-dialog::backdrop { background: rgb(17 39 27 / 48%); }
+.wellness-screenshot-dialog img { display: block; width: 100%; max-height: calc(92vh - 92px); margin-top: 12px; object-fit: contain; }
+.wellness-content :focus-visible { outline: 3px solid #437d58; outline-offset: 2px; }
+
+@media (max-width: 620px) {
+    .wellness-panel-heading, .wellness-history-row { align-items: stretch; flex-direction: column; }
+    .wellness-form-grid { grid-template-columns: 1fr; }
+    .wellness-history-actions .wellness-secondary { flex: 1; }
+    .wellness-actions { justify-content: stretch; }
+    .wellness-actions button { flex: 1; }
+}

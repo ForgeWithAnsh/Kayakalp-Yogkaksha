@@ -1,9 +1,9 @@
 .about-hosts-content {
     position: relative;
-    width: min(100%, 720px);
+    width: min(100%, 1024px);
     margin: auto;
     padding: 24px 22px 42px;
-    color: #5b4636;
+    color: var(--yoga-ink);
 }
 
 .hosts-header {
@@ -24,8 +24,8 @@
     place-items: center;
     min-height: 46px;
     border-radius: 50%;
-    background: #fffdf8;
-    color: #6a4a32;
+    background: var(--yoga-surface);
+    color: var(--yoga-green);
     font-size: 1.4rem;
     text-decoration: none;
     box-shadow: 0 4px 12px rgb(0 0 0 / 8%);
@@ -33,42 +33,59 @@
 
 .host-card {
     display: grid;
-    justify-items: center;
+    grid-template-columns: minmax(140px, 240px) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto;
+    align-items: start;
+    column-gap: clamp(18px, 4vw, 36px);
     gap: 8px;
-    padding: 24px 10px;
-    text-align: center;
+    margin-bottom: 16px;
+    padding: clamp(18px, 3vw, 30px);
+    border: 1px solid var(--yoga-line);
+    border-radius: 20px;
+    background: var(--yoga-surface);
+    box-shadow: var(--yoga-shadow);
+    text-align: left;
     overflow-wrap: anywhere;
 }
 
 .host-card + .host-card {
-    border-top: 1px solid #d9c8a8;
+    border-top: 1px solid var(--yoga-line);
 }
 
 .host-avatar {
     display: grid;
     place-items: center;
-    width: 94px;
-    height: 94px;
-    border: 4px solid #e6d3af;
+    grid-column: 1;
+    grid-row: 1 / span 5;
+    width: min(100%, 220px);
+    aspect-ratio: 1;
+    height: auto;
+    border: 1px solid var(--yoga-line);
     border-radius: 50%;
-    background: #fffdf8;
-    color: #8e3025;
+    background: var(--yoga-surface);
+    color: var(--yoga-green);
     font-size: 2.15rem;
     font-weight: 700;
 }
 
 .host-card h2,
 .bio-popup h2 {
-    color: #4d392a;
+    color: var(--yoga-ink);
     font-size: 1.35rem;
     font-weight: 600;
 }
+
+.host-card h2,
+.host-card p,
+.host-card .host-actions { grid-column: 2; }
+
+.host-card h2 { font-size: clamp(1.5rem, 3vw, 2rem); }
 
 .host-branch,
 .host-experience,
 .host-introduction,
 .hosts-status {
-    color: #685443;
+    color: var(--yoga-muted);
     line-height: 1.65;
 }
 
@@ -210,4 +227,12 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+
+@media (max-width: 600px) {
+    .host-card { grid-template-columns: 1fr; grid-template-rows: auto; }
+    .host-avatar { grid-column: 1; grid-row: auto; width: min(58vw, 190px); justify-self: center; }
+    .host-card h2, .host-card p, .host-card .host-actions { grid-column: 1; }
+    .host-card h2, .host-card p { text-align: center; }
+    .host-card .host-actions { justify-content: center; }
 }

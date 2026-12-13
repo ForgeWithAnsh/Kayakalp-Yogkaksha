@@ -23,15 +23,6 @@
     z-index: 1;
 }
 
-[data-profile-role="member"] { --profile-role-color: #397450; }
-[data-profile-role="moderator"] { --profile-role-color: #326eab; }
-[data-profile-role="host"] { --profile-role-color: #7853a3; }
-[data-profile-role="admin"] { --profile-role-color: #b7353b; }
-
-:is(.profile-card-large, .member-card, .member-profile-dialog)[data-profile-role] {
-    border: 2px solid var(--profile-role-color, transparent);
-}
-
 .brand-mark {
     display: grid;
     place-items: center;

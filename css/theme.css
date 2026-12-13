@@ -207,7 +207,7 @@ body :is(.back-button, .backButton, .attendance-back):hover {
 }
 
 :is(.primary-button, .approveButton, .attendance-primary, .change-password-button, .edit-profile-button,
-    .routine-primary, .save-changes-button, .save-profile-button, .submit-button, .contact-link, .video-button,
+    .routine-primary, .save-changes-button, .save-profile-button, .submit-button, .video-button,
     .popup-button, .announcement-primary, :where(#goToLoginButton, #loaderRetry)) {
     min-height: 44px;
     border-color: var(--yoga-green);
@@ -218,7 +218,7 @@ body :is(.back-button, .backButton, .attendance-back):hover {
 }
 
 :is(.primary-button, .approveButton, .attendance-primary, .change-password-button, .edit-profile-button,
-    .routine-primary, .save-changes-button, .save-profile-button, .submit-button, .contact-link, .video-button,
+    .routine-primary, .save-changes-button, .save-profile-button, .submit-button, .video-button,
     .popup-button, .announcement-primary, :where(#goToLoginButton, #loaderRetry)):enabled:hover {
     background: var(--yoga-green-dark);
 }

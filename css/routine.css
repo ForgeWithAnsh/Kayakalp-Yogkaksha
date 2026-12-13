@@ -1,15 +1,15 @@
 .routine-content {
     position: relative;
-    width: min(100%, 720px);
+    width: min(100%, 900px);
     margin: auto;
-    padding: 24px 22px 40px;
+    padding: 24px 22px 48px;
 }
 
 .routine-header {
     display: flex;
     align-items: center;
     gap: 18px;
-    margin-bottom: 25px;
+    margin-bottom: 22px;
 }
 
 .routine-header .back-button {
@@ -17,178 +17,81 @@
     flex: 0 0 46px;
     place-items: center;
     min-height: 46px;
+    border: 1px solid var(--yoga-line);
     border-radius: 50%;
-    background: #fffdf8;
-    color: #6a4a32;
+    background: var(--yoga-surface);
+    color: var(--yoga-green);
     font-size: 1.4rem;
     text-decoration: none;
-    box-shadow: 0 4px 12px rgb(0 0 0 / 8%);
 }
 
-.routine-header h1 {
-    color: #5b4636;
-    font-size: clamp(1.45rem, 4vw, 1.7rem);
-    font-weight: 500;
-}
-
+.routine-header h1 { color: var(--yoga-ink); font: 500 clamp(1.5rem, 4vw, 2rem)/1.15 var(--yoga-serif); }
 .routine-categories { display: flex; flex-wrap: wrap; gap: 9px; margin: 0 0 18px; }
 .routine-category {
     min-height: 42px;
     padding: 8px 16px;
-    border: 1px solid #b9c8b3;
+    border: 1px solid var(--yoga-line);
     border-radius: 999px;
-    background: #fffdf8;
-    color: #405a3f;
-    font: 600 .95rem system-ui, sans-serif;
-    cursor: pointer;
+    background: var(--yoga-surface);
+    color: var(--yoga-green-dark);
+    font: 600 .95rem var(--yoga-sans);
 }
-.routine-category[aria-pressed="true"] { background: #55795a; color: #fff; }
-.category-name-field { display: grid; gap: 6px; margin-top: 14px; font-weight: 600; }
-.category-name-field input { min-height: 44px; padding: 8px 10px; border: 1px solid #ab9070; border-radius: 9px; font: inherit; }
+.routine-category[aria-pressed="true"] { border-color: var(--yoga-green); background: var(--yoga-green); color: white; }
 
 .routine-card {
-    margin-bottom: 20px;
+    margin-bottom: 16px;
     padding: 18px 20px;
-    border: 1px solid #e6d3af;
-    border-radius: 22px;
-    background: #fffdf8;
-    box-shadow: 0 4px 14px rgb(0 0 0 / 5%);
+    border: 1px solid var(--yoga-line);
+    border-radius: var(--yoga-radius);
+    background: var(--yoga-surface);
+    box-shadow: var(--yoga-shadow);
     overflow-wrap: anywhere;
 }
 
-.routine-card h2 {
-    color: #4d392a;
-    font-size: 1.18rem;
-    font-weight: 600;
-}
-
-.routine-list {
+.routine-card h2 { color: var(--yoga-ink); font-size: 1.18rem; font-weight: 650; }
+.routine-group-time { margin-top: 6px; color: var(--yoga-muted); font-size: .9rem; font-weight: 600; }
+.routine-asana-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 8px; margin-top: 14px; list-style: none; }
+.routine-asana-list li { padding: 10px 12px; border: 1px solid var(--yoga-line); border-radius: 11px; background: var(--yoga-paper); }
+.routine-status { margin-block: 6px 12px; color: var(--yoga-muted); line-height: 1.45; }
+.routine-status:empty { display: none; }
+#editRoutine, #addRoutineCategory { margin: 0 8px 14px 0; }
+.category-name-field, .routine-edit-section > label, .routine-edit-asana label, .routine-time-fields label {
     display: grid;
-    gap: 12px;
-    margin-top: 13px;
-    padding: 13px 0 0 25px;
-    border-top: 1px solid #e6d3af;
-    color: #59493b;
-    line-height: 1.55;
+    gap: 6px;
+    color: var(--yoga-ink);
+    font-size: .92rem;
+    font-weight: 650;
 }
-
-.routine-instructions {
-    margin: 0;
-    color: #675545;
-    font-size: .95rem;
-}
-
-.routine-instructions {
-    white-space: pre-wrap;
-}
-
-.routine-status {
-    margin-block: 6px 12px;
-    color: #59493b;
-    line-height: 1.45;
-}
-
-.routine-instructions:empty,
-.routine-status:empty {
-    display: none;
-}
-
-#editRoutine {
-    margin-bottom: 16px;
-}
-
-#routineEditorFields,
-.routine-edit-item {
-    min-width: 0;
-    border: 0;
-}
-
-.routine-edit-item {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 18px;
-    padding-top: 10px;
-    border-top: 1px solid #dcc7a6;
-}
-
-.routine-edit-item legend {
-    padding-right: 6px;
-    color: #5b4636;
-    font-size: 1rem;
-    font-weight: 700;
-}
-
-.routine-edit-item label {
-    display: grid;
-    gap: 5px;
-    color: #4d392a;
-    font-size: .93rem;
-    font-weight: 600;
-}
-
-.routine-edit-item input,
-.routine-edit-item textarea {
+.category-name-field { margin-block: 12px; }
+.category-name-field input,
+.routine-edit-section input {
     width: 100%;
     min-height: 44px;
-    padding: 7px 9px;
-    border: 1px solid #ab9070;
-    border-radius: 9px;
-    background: #fff;
-    color: #4d392a;
-    font: inherit;
-    font-weight: 400;
-}
-
-.routine-edit-item textarea {
-    resize: vertical;
-}
-
-.routine-edit-instructions,
-.routine-edit-item .routine-actions {
-    grid-column: 1 / -1;
-}
-
-.routine-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 12px;
-}
-
-.routine-button {
-    min-height: 44px;
-    padding: 7px 12px;
-    border: 1px solid #ae9576;
+    padding: 8px 10px;
+    border: 1px solid var(--yoga-control-line);
     border-radius: 10px;
-    background: #fffdf8;
-    color: #4d392a;
-    font: 600 .9rem system-ui, sans-serif;
-    cursor: pointer;
+    background: #fff;
+    color: var(--yoga-ink);
+    font: inherit;
 }
+.routine-editor-sections { display: grid; gap: 14px; margin-top: 14px; }
+.routine-edit-section { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--yoga-line); border-radius: 14px; background: var(--yoga-paper); }
+.routine-edit-section > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.routine-edit-section > header h3 { color: var(--yoga-ink); font-size: 1rem; }
+.routine-time-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.routine-duration { color: var(--yoga-muted); font-size: .9rem; }
+.routine-edit-asanas { display: grid; gap: 8px; }
+.routine-edit-asana { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; padding: 10px; border: 1px solid var(--yoga-line); border-radius: 11px; background: var(--yoga-surface); }
+.routine-edit-asana input { font-weight: 400 !important; }
+.routine-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.routine-button { min-height: 44px; padding: 7px 12px; border: 1px solid var(--yoga-control-line); border-radius: 10px; background: var(--yoga-surface); color: var(--yoga-green-dark); font: 600 .9rem var(--yoga-sans); }
+.routine-primary { border-color: var(--yoga-green); background: var(--yoga-green); color: white; }
+.routine-remove { border-color: #ddb3b7; background: var(--yoga-danger-bg); color: var(--yoga-danger); }
+.routine-button:disabled { opacity: .55; cursor: default; }
+.routine-content :focus-visible { outline: 3px solid #437d58; outline-offset: 2px; }
 
-.routine-primary {
-    border-color: #c62828;
-    background: #c62828;
-    color: #fff;
-}
-
-.routine-remove {
-    color: #9b2020;
-}
-
-.routine-button:disabled {
-    opacity: .55;
-    cursor: default;
-}
-
-.routine-content :focus-visible {
-    outline: 2px solid #9b2020;
-    outline-offset: 3px;
-}
-
-@media (max-width: 380px) {
-    .routine-edit-item {
-        grid-template-columns: minmax(0, 1fr);
-    }
+@media (max-width: 520px) {
+    .routine-time-fields { grid-template-columns: 1fr; }
+    .routine-edit-section > header { align-items: flex-start; flex-direction: column; }
+    .routine-edit-asana { grid-template-columns: 1fr; }
 }

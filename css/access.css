@@ -21,6 +21,30 @@ body.session-ready > .access-status {
     text-align: center;
 }
 
+.access-status > p[role="status"] {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+}
+
+.access-status > p[role="status"]::before {
+    width: 28px;
+    height: 28px;
+    border: 3px solid #d8e1d4;
+    border-top-color: #24513c;
+    border-radius: 50%;
+    content: "";
+    animation: account-loading-spin .75s linear infinite;
+}
+
+.access-status:has(.access-status__actions:not([hidden])) > p[role="status"]::before {
+    display: none;
+}
+
+@keyframes account-loading-spin {
+    to { transform: rotate(1turn); }
+}
+
 .access-status__actions button {
     min-height: 44px;
     padding: 8px 16px;

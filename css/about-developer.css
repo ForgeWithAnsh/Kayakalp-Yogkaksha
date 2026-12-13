@@ -146,13 +146,16 @@
 
     text-decoration:none;
 
-    color:#C62828;
+    color:var(--yoga-green);
 
     font-weight:600;
 
     margin-bottom:14px;
 
     transition:.2s;
+    background:transparent;
+    border:0;
+    padding:0;
 
 }
 

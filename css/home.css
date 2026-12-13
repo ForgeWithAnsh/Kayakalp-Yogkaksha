@@ -126,7 +126,7 @@
     width: 34px;
     height: 34px;
     overflow: hidden;
-    border: 2px solid var(--profile-role-color, var(--yoga-control-line));
+    border: 1px solid var(--yoga-control-line);
     border-radius: 50%;
     background: var(--yoga-sage);
 }
@@ -236,7 +236,7 @@ body.drawer-open {
 
 .home-greeting {
     display: grid;
-    grid-template-columns: .95fr 1.05fr;
+    grid-template-columns: 1fr;
     min-height: 310px;
     overflow: hidden;
     border: 1px solid var(--yoga-line);
@@ -271,9 +271,64 @@ body.drawer-open {
 }
 
 .home-greeting-image {
-    min-height: 155px;
-    background: var(--yoga-photo) center 56% / cover, #66816a;
+    display: block;
+    width: 100%;
+    min-height: 170px;
+    max-height: 360px;
+    object-fit: cover;
+    border-top: 1px solid var(--yoga-line);
 }
+
+.home-greeting-image[hidden] { display: none; }
+
+.greeting-edit-button {
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1px solid var(--yoga-control-line);
+    border-radius: 10px;
+    background: var(--yoga-surface);
+    color: var(--yoga-green-dark);
+    font: 600 .9rem var(--yoga-sans);
+}
+
+.greeting-editor {
+    width: min(calc(100% - 28px), 520px);
+    max-height: min(92vh, 760px);
+    margin: auto;
+    padding: 24px;
+    border: 1px solid var(--yoga-line);
+    border-radius: 20px;
+    background: var(--yoga-surface);
+    color: var(--yoga-ink);
+    box-shadow: 0 18px 48px rgb(17 39 27 / 20%);
+}
+
+.greeting-editor::backdrop { background: rgb(17 39 27 / 40%); }
+.greeting-editor form, .greeting-editor-options { display: grid; gap: 10px; }
+.greeting-editor h2 { margin-bottom: 8px; font: 500 1.6rem var(--yoga-serif); }
+.greeting-editor label { display: flex; justify-content: space-between; gap: 12px; font-weight: 650; }
+.greeting-editor input:not([type="color"]):not([type="range"]),
+.greeting-editor select,
+.greeting-editor textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 11px;
+    border: 1px solid var(--yoga-control-line);
+    border-radius: 10px;
+    background: white;
+    color: var(--yoga-ink);
+    font: inherit;
+}
+.greeting-editor textarea { resize: vertical; }
+.greeting-editor input[type="color"] { width: 54px; height: 40px; border: 0; background: transparent; }
+.greeting-editor input[type="range"] { width: 100%; accent-color: var(--yoga-green); }
+.greeting-editor-options[hidden] { display: none; }
+.greeting-image-preview { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; }
+.greeting-live-preview { min-height: 70px; padding: 14px; border: 1px solid var(--yoga-line); border-radius: 12px; background: var(--yoga-paper); overflow-wrap: anywhere; }
+.greeting-editor-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+.greeting-editor-actions button { min-height: 44px; padding: 8px 15px; border: 1px solid var(--yoga-control-line); border-radius: 10px; background: var(--yoga-surface); color: var(--yoga-ink); font: 600 .95rem var(--yoga-sans); }
+.greeting-editor-actions button[type="submit"] { border-color: var(--yoga-green); background: var(--yoga-green); color: white; }
+.greeting-editor :focus-visible { outline: 3px solid #437d58; outline-offset: 2px; }
 
 .home-greeting-links {
     display: flex;
@@ -426,10 +481,7 @@ body.drawer-open {
         max-width: 20ch;
     }
 
-    .home-greeting-image {
-        min-height: clamp(135px, 38vw, 220px);
-        background-position: center 59%;
-    }
+    .home-greeting-image { min-height: clamp(135px, 38vw, 220px); }
 
     .home-greeting-links {
         gap: 5px 8px;
