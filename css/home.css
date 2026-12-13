@@ -461,3 +461,27 @@ body.drawer-open {
         gap: 4px;
     }
 }
+.home-wellness-session {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 24px 0;
+    padding: 18px 22px;
+    border: 1px solid #a7c5a8;
+    border-radius: 18px;
+    background: linear-gradient(110deg, #e7f1e3, #f6f7ed);
+    color: #183e2d;
+    text-decoration: none;
+    box-shadow: 0 10px 28px rgb(30 69 45 / 8%);
+}
+.home-wellness-session[hidden] { display: none; }
+.home-wellness-session-icon { display: grid; flex: 0 0 44px; width: 44px; height: 44px; place-items: center; border-radius: 14px; background: #d5e7d3; color: #347247; font-size: 1.4rem; }
+.home-wellness-session-copy { display: grid; gap: 4px; flex: 1; }
+.home-wellness-session-copy strong { font-size: 1rem; }
+.home-wellness-session-copy > span { color: #5c7162; font-size: .9rem; }
+.home-wellness-session-action { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.home-wellness-session:hover { border-color: #63936d; transform: translateY(-1px); }
+@media (max-width: 620px) {
+    .home-wellness-session { align-items: flex-start; flex-wrap: wrap; padding: 15px; }
+    .home-wellness-session-action { width: 100%; padding-left: 60px; }
+}
