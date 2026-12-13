@@ -1,5 +1,5 @@
 import {
-    collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, where, writeBatch
+    collection, doc, getDoc, limit, orderBy, query, serverTimestamp, writeBatch
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { callFunction, db } from "./firebase.js";
 import { getSessionDate } from "./date.js";
@@ -43,6 +43,8 @@ async function initializeWellness(user) {
     const canSubmit = user.role === "admin" || await roleHasPermission(user.role, "submitWellness").catch(() => false);
     const canManage = user.role === "admin" || await roleHasPermission(user.role, "manageWellness").catch(() => false);
     const accessMessage = byId("wellnessAccessMessage");
+    const accessText = byId("wellnessAccessText");
+    const retryMembersButton = byId("retryWellnessMembers");
     const editor = byId("wellnessEditor");
     const historyPanel = byId("wellnessHistoryPanel");
     const memberField = byId("wellnessMemberField");
@@ -70,7 +72,7 @@ async function initializeWellness(user) {
 
     if (!canSubmit && !canManage) {
         accessMessage.hidden = false;
-        accessMessage.textContent = "Your role doesn’t currently have access to submit or manage wellness records.";
+        accessText.textContent = "Your role doesn’t currently have access to submit or manage wellness records.";
         return;
     }
 
@@ -88,13 +90,8 @@ async function initializeWellness(user) {
     }
 
     async function loadRoster() {
-        let snapshot = await getDocs(query(collection(db, "attendanceRoster"), where("approvalStatus", "==", "approved")));
-        if (snapshot.empty) {
-            await callFunction("refreshAttendanceRoster", {});
-            snapshot = await getDocs(query(collection(db, "attendanceRoster"), where("approvalStatus", "==", "approved")));
-        }
-        const members = snapshot.docs.map((item) => ({ ...item.data(), uid: item.id }))
-            .filter((member) => member.uid && typeof member.fullName === "string");
+        const result = await callFunction("getWellnessMembers", {});
+        const members = Array.isArray(result?.members) ? result.members : [];
         if (!members.some((member) => member.uid === user.uid)) {
             members.push({ uid: user.uid, fullName: user.fullName || "My account", memberId: user.memberId || "" });
         }
@@ -105,6 +102,10 @@ async function initializeWellness(user) {
             member.uid
         )));
         memberSelect.value = user.uid;
+        memberField.hidden = false;
+        byId("wellnessHistoryTitle").textContent = "Member wellness records";
+        accessMessage.hidden = true;
+        retryMembersButton.hidden = true;
     }
 
     function clearScreenshotPreview() {
@@ -356,22 +357,39 @@ async function initializeWellness(user) {
         editor.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     byId("viewSavedScreenshot").addEventListener("click", () => void showScreenshot(dateInput.value));
+    retryMembersButton.addEventListener("click", async () => {
+        retryMembersButton.disabled = true;
+        accessText.textContent = "Loading the member list…";
+        try {
+            await loadRoster();
+            targetUid = user.uid;
+            await loadEntry(getSessionDate());
+        } catch (error) {
+            console.error("Could not load member roster for wellness", error);
+            accessText.textContent = `Could not load the member list${error.code ? ` (${error.code})` : ""}. Your personal log is still available; retry in a moment.`;
+        } finally {
+            retryMembersButton.disabled = false;
+        }
+    });
     byId("closeWellnessScreenshot").addEventListener("click", () => byId("wellnessScreenshotDialog").close());
     byId("wellnessScreenshotDialog").addEventListener("click", (event) => {
         if (event.target === byId("wellnessScreenshotDialog")) byId("wellnessScreenshotDialog").close();
     });
 
     if (canManage) {
-        byId("wellnessHistoryTitle").textContent = "Member wellness records";
         try {
             await loadRoster();
         } catch (error) {
             console.error("Could not load member roster for wellness", error);
             accessMessage.hidden = false;
-            accessMessage.textContent = "Could not load the member list. Check the wellness permissions and refresh the page.";
-            editor.hidden = true;
-            historyPanel.hidden = true;
-            return;
+            accessText.textContent = `Could not load the member list${error.code ? ` (${error.code})` : ""}. Your personal log is still available; retry in a moment.`;
+            retryMembersButton.hidden = false;
+            memberField.hidden = true;
+            memberSelect.replaceChildren(new Option(`${user.fullName || "My account"} (me)`, user.uid));
+            memberSelect.value = user.uid;
+            targetUid = user.uid;
+            memberNames = new Map([[user.uid, user.fullName || "My account"]]);
+            byId("wellnessHistoryTitle").textContent = "Your wellness records";
         }
     } else {
         memberField.hidden = true;

@@ -210,9 +210,9 @@ function initializeMembers(user) {
             renderProfile(member);
             roleDialog.close();
             renderMembers();
-        } catch {
+        } catch (error) {
             console.error("Could not change member role", error);
-            roleStatus.textContent = error.message || "Could not change the member’s role. Please try again.";
+            roleStatus.textContent = error.message || error.code || "Could not change the member’s role. Please try again.";
             submit.disabled = false;
         } finally {
             saving = false;

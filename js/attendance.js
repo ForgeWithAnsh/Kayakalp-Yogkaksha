@@ -47,14 +47,14 @@ function joinedOn(timestamp) {
     return Number.isFinite(value.getTime()) ? getSessionDate(value) : null;
 }
 
-function makeRows({ members, records }, selectedDate, moderator) {
+function makeRows({ members, records }, selectedDate, canEditPark) {
     const recordByMember = new Map(records.map((record) => [record.uid, record]));
     const rows = [];
     for (const member of members) {
         const record = recordByMember.get(member.uid);
         const firstDay = joinedOn(member.joinedAt);
         if (record || !firstDay || firstDay <= selectedDate) {
-            rows.push({ member, record, editable: !moderator || Boolean(member.park) });
+            rows.push({ member, record, editable: canEditPark(member.park || record?.park) });
         }
         recordByMember.delete(member.uid);
     }
@@ -65,7 +65,7 @@ function makeRows({ members, records }, selectedDate, moderator) {
             memberId: record.memberId,
             park: record.park
         };
-        rows.push({ member, record, editable: !moderator || Boolean(record.park) });
+        rows.push({ member, record, editable: canEditPark(record.park) });
     }
     return rows.sort((a, b) => a.member.fullName.localeCompare(b.member.fullName));
 }
@@ -100,7 +100,9 @@ function preventDiscard(event) {
 
 function openAttendance(user) {
     const moderator = user.role === "moderator";
-    if (moderator && !user.park) {
+    const administrator = user.role === "admin";
+    const parkScoped = !administrator;
+    if (parkScoped && !user.park) {
         showMessage("Your account has no assigned location. Ask an administrator to assign one.", true);
         return;
     }
@@ -120,13 +122,13 @@ function openAttendance(user) {
 
     date.value = selectedDate;
     date.max = selectedDate;
-    scope.textContent = moderator ? user.park : "All locations · daily records";
-    byId("attendance-location-filter").hidden = moderator;
+    scope.textContent = parkScoped ? `${user.park} · daily records` : "All locations · daily records";
+    byId("attendance-location-filter").hidden = parkScoped;
     content.hidden = false;
 
     function scopedRows() {
         const park = locationSelect.value;
-        if (moderator || !park) return rows;
+        if (parkScoped || !park) return rows;
         return rows.filter(({ member, record }) => (record?.park || member.park) === park);
     }
 
@@ -238,7 +240,7 @@ function openAttendance(user) {
     }
 
     function updateLocations({ members, records }) {
-        if (moderator) return;
+        if (parkScoped) return;
         const selected = locationSelect.value;
         for (const { park } of [...members, ...records]) {
             if (park) knownLocations.add(park);
@@ -248,7 +250,7 @@ function openAttendance(user) {
         locationSelect.value = selected;
     }
 
-    async function refresh(successMessage) {
+    async function refresh(successMessage, allowAutomaticRetry = true) {
         const today = getSessionDate();
         date.max = today;
         if (moderator || !date.value || date.value > today) date.value = today;
@@ -263,18 +265,23 @@ function openAttendance(user) {
         renderRows();
         try {
             let [data, locations] = await Promise.all([
-                loadAttendanceDay({ date: selectedDate, park: moderator ? user.park : null }),
-                moderator ? Promise.resolve([]) : listLocations().catch(() => null)
+                loadAttendanceDay({ date: selectedDate, park: parkScoped ? user.park : null }),
+                parkScoped ? Promise.resolve([]) : listLocations().catch(() => null)
             ]);
             if (ticket !== requestId) return;
             if (!data.members.length && !rosterRefreshAttempted) {
                 rosterRefreshAttempted = true;
-                await refreshAttendanceRoster();
-                if (ticket !== requestId) return;
-                data = await loadAttendanceDay({ date: selectedDate, park: moderator ? user.park : null });
+                try {
+                    await refreshAttendanceRoster();
+                    if (ticket !== requestId) return;
+                    data = await loadAttendanceDay({ date: selectedDate, park: parkScoped ? user.park : null });
+                } catch (rosterError) {
+                    console.warn("Could not refresh the attendance roster; showing available records", rosterError);
+                }
             }
             if (ticket !== requestId) return;
-            rows = makeRows(data, selectedDate, moderator);
+            const canEditPark = (park) => administrator || (Boolean(user.park) && park === user.park);
+            rows = makeRows(data, selectedDate, canEditPark);
             configuredLocations = locations;
             updateLocations(data);
             renderSummary(scopedRows());
@@ -282,8 +289,19 @@ function openAttendance(user) {
             showMessage(successMessage);
         } catch (error) {
             if (ticket !== requestId) return;
+            console.error("Could not load attendance", error);
             const denied = error.code === "permission-denied";
-            showMessage(denied ? "You no longer have access to these records." : "Could not load attendance. Select Refresh to try again.", true);
+            const unavailable = error.code === "unavailable" || error.code === "deadline-exceeded";
+            if (unavailable && allowAutomaticRetry) {
+                showMessage("Connection interrupted. Retrying attendance…");
+                window.setTimeout(() => {
+                    if (ticket === requestId) void refresh(successMessage, false);
+                }, 1200);
+            } else {
+                showMessage(denied
+                    ? "Your role or assigned park does not have access to these attendance records."
+                    : `Could not load attendance${error.code ? ` (${error.code})` : ""}. Select Refresh to try again.`, true);
+            }
         } finally {
             if (ticket === requestId) {
                 loading = false;
