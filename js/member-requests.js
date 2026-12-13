@@ -1,8 +1,13 @@
 import { getUsersByApprovalStatus, updateApprovalStatus } from "./firebase.js";
 import { checkSession } from "./session.js";
+import { roleHasPermission } from "./role-permissions.js";
 
-const user = await checkSession({ roles: ["admin"] }).catch(() => null);
-if (user) initializeRequests(user);
+const user = await checkSession({ roles: ["admin", "host"] }).catch(() => null);
+if (user && (user.role === "admin" || await roleHasPermission(user.role, "manageMembers").catch(() => false))) {
+    initializeRequests(user);
+} else if (user) {
+    document.getElementById("requestStatus").textContent = "Member request access is disabled for your role.";
+}
 
 function initializeRequests(user) {
     const tabs = document.querySelectorAll(".tabButton");
@@ -24,6 +29,10 @@ function initializeRequests(user) {
     };
     let currentStatus = "pending";
     let requestVersion = 0;
+
+    document.querySelector(".topBar p").textContent = user.role === "admin"
+        ? "Review and approve requests across all parks."
+        : `Review requests from ${user.park || "your park"}. Admins handle approvals.`;
 
     function openDetails(request) {
         for (const [id, field] of Object.entries(profileFields)) {
@@ -54,12 +63,17 @@ function initializeRequests(user) {
 
     async function loadRequests() {
         const version = ++requestVersion;
+        if (user.role === "host" && !user.park) {
+            status.textContent = "Your account has no assigned park. Ask an administrator to assign one.";
+            list.replaceChildren();
+            return;
+        }
         status.textContent = "Loading requests…";
         list.replaceChildren();
         list.setAttribute("aria-busy", "true");
 
         try {
-            const requests = await getUsersByApprovalStatus(currentStatus);
+            const requests = await getUsersByApprovalStatus(currentStatus, user.role === "host" ? user.park : null);
             if (version !== requestVersion) return;
 
             const cards = requests.map(createCard);

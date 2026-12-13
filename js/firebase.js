@@ -83,22 +83,25 @@ export async function saveUserData(uid, { fullName, dob, gender, phone, address,
     });
 }
 
-function usersByApprovalStatus(status) {
-    return query(collection(db, "users"), where("approvalStatus", "==", status));
+function usersByApprovalStatus(status, park) {
+    const filters = [where("approvalStatus", "==", status)];
+    if (park) filters.push(where("park", "==", park));
+    return query(collection(db, "users"), ...filters);
 }
 
-export async function getUsersByApprovalStatus(status) {
-    const snapshot = await getDocs(usersByApprovalStatus(status));
+export async function getUsersByApprovalStatus(status, park) {
+    const snapshot = await getDocs(usersByApprovalStatus(status, park));
     return snapshot.docs.map((entry) => ({ ...entry.data(), uid: entry.id }));
 }
 
-async function countUsers(status) {
-    const snapshot = await getCountFromServer(usersByApprovalStatus(status));
+async function countUsers(status, park) {
+    if (park === "") return 0;
+    const snapshot = await getCountFromServer(usersByApprovalStatus(status, park));
     return snapshot.data().count;
 }
 
-export function getPendingRequestCount() {
-    return countUsers("pending");
+export function getPendingRequestCount(park) {
+    return countUsers("pending", park);
 }
 
 export function getApprovedMemberCount() {

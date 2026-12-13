@@ -127,6 +127,7 @@ async function initializePermissionEditor() {
         for (const role of ["admin", "host", "moderator", "member"]) {
             const label = document.createElement("label");
             label.className = "permission-cell";
+            label.dataset.role = role[0].toUpperCase() + role.slice(1);
             const input = document.createElement("input");
             input.type = "checkbox";
             input.checked = roles[role][permission];

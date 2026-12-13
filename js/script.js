@@ -154,9 +154,10 @@ function watchAnnouncementBell(user) {
     return () => { stopFeed(); stopReads(); };
 }
 
-async function loadDashboard(isAdministrator) {
+async function loadDashboard(user) {
     const requests = [getApprovedMemberCount()];
-    if (isAdministrator) requests.push(getPendingRequestCount());
+    if (user.role === "admin") requests.push(getPendingRequestCount());
+    else if (user.role === "host") requests.push(getPendingRequestCount(user.park || ""));
 
     const [members, pending] = await Promise.allSettled(requests);
     if (members.status === "fulfilled") byId("allMemberCount").textContent = members.value;
@@ -181,9 +182,9 @@ async function initializeHome() {
     const administrator = isAdmin();
     const dashboard = canAccessDashboard();
     adminDashboard.hidden = !dashboard;
-    byId("pendingRequestsCard").hidden = !administrator;
     const canMarkAttendance = await roleHasPermission(user.role, "manageAttendance").catch(() => false);
     const canManageMembers = await roleHasPermission(user.role, "manageMembers").catch(() => false);
+    byId("pendingRequestsCard").hidden = !administrator && !(user.role === "host" && canManageMembers);
     byId("attendanceButton").hidden = !canMarkAttendance;
     byId("homeAttendanceCard").hidden = !canMarkAttendance;
     byId("allMembersButton").hidden = !canManageMembers;
@@ -197,7 +198,7 @@ async function initializeHome() {
     setupNavigation();
     showGreeting(user);
     if (dashboard) {
-        void loadDashboard(administrator);
+        void loadDashboard(user);
         void loadDashboardAttendance();
     }
     const stopAnnouncements = watchAnnouncementBell(user);
