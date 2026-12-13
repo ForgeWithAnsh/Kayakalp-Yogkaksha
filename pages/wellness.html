@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f6ef">
+    <title>Wellness Log | Patanjali Kayakalp Yogkaksha</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/access.css">
+    <link rel="stylesheet" href="../css/theme.css">
+    <link rel="stylesheet" href="../css/wellness.css">
+    <script type="module" src="../js/page-access.js"></script>
+</head>
+<body data-access="approved">
+    <section class="access-status" aria-label="Account access">
+        <p role="status">Loading your account…</p>
+        <div class="access-status__actions" hidden>
+            <button type="button" data-retry>Try again</button>
+            <button type="button" data-sign-out>Sign out</button>
+        </div>
+    </section>
+    <div class="background paper-background" aria-hidden="true"></div>
+
+    <main class="wellness-content">
+        <header class="wellness-header">
+            <a class="wellness-back" href="../index.html" aria-label="Back to home">←</a>
+            <div>
+                <p class="wellness-eyebrow">Daily practice</p>
+                <h1>Wellness Log</h1>
+                <p>Record your practice, weight, and running progress.</p>
+            </div>
+        </header>
+
+        <section id="wellnessAccessMessage" class="wellness-panel" role="status" hidden></section>
+
+        <section id="wellnessEditor" class="wellness-panel" hidden aria-labelledby="wellnessFormTitle">
+            <div class="wellness-panel-heading">
+                <div>
+                    <h2 id="wellnessFormTitle">Your daily entry</h2>
+                    <p>Fill in any measurements you have for this date.</p>
+                </div>
+                <label id="wellnessMemberField" class="wellness-field" hidden>
+                    Member
+                    <select id="wellnessMember"></select>
+                </label>
+            </div>
+
+            <form id="wellnessForm">
+                <div class="wellness-form-grid">
+                    <label class="wellness-field" for="wellnessDate">
+                        Date
+                        <input id="wellnessDate" name="date" type="date" required>
+                    </label>
+                    <label class="wellness-field" for="suryaCount">
+                        Surya Namaskar count
+                        <input id="suryaCount" name="suryaNamaskarCount" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="Optional">
+                    </label>
+                    <label class="wellness-field" for="weightKg">
+                        Weight (kg)
+                        <input id="weightKg" name="weightKg" type="number" min="20" max="300" step="0.1" inputmode="decimal" placeholder="Optional">
+                    </label>
+                    <label class="wellness-field" for="runningMinutes">
+                        Running time (minutes)
+                        <input id="runningMinutes" name="runningDurationMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="Optional">
+                    </label>
+                    <label class="wellness-field" for="runningDistance">
+                        Running distance (km)
+                        <input id="runningDistance" name="runningDistanceKm" type="number" min="0.1" max="500" step="0.1" inputmode="decimal" placeholder="Optional">
+                    </label>
+                </div>
+
+                <div class="wellness-proof">
+                    <label class="wellness-field" for="runningScreenshot">Running app screenshot</label>
+                    <input id="runningScreenshot" type="file" accept="image/jpeg,image/png,image/webp">
+                    <p id="runningScreenshotStatus" class="wellness-help">Add a screenshot when recording a run. It is compressed before saving.</p>
+                    <img id="runningScreenshotPreview" class="wellness-preview" alt="Selected running screenshot" hidden>
+                    <button id="viewSavedScreenshot" class="wellness-secondary" type="button" hidden>View saved screenshot</button>
+                </div>
+
+                <p id="wellnessFormStatus" class="wellness-status" role="status"></p>
+                <div class="wellness-actions">
+                    <button id="cancelWellnessEdit" class="wellness-secondary" type="button" hidden>Cancel</button>
+                    <button id="saveWellnessEntry" class="wellness-primary" type="submit">Save daily entry</button>
+                </div>
+            </form>
+        </section>
+
+        <section id="wellnessHistoryPanel" class="wellness-panel" hidden aria-labelledby="wellnessHistoryTitle">
+            <div class="wellness-panel-heading">
+                <div>
+                    <h2 id="wellnessHistoryTitle">Recent entries</h2>
+                    <p id="wellnessHistoryDescription">Your latest wellness records.</p>
+                </div>
+                <button id="newWellnessEntry" class="wellness-secondary" type="button">New entry</button>
+            </div>
+            <p id="wellnessHistoryStatus" class="wellness-status" role="status"></p>
+            <ul id="wellnessHistory" class="wellness-history"></ul>
+        </section>
+    </main>
+
+    <dialog id="wellnessScreenshotDialog" class="wellness-screenshot-dialog" aria-label="Running app screenshot">
+        <button id="closeWellnessScreenshot" type="button" class="wellness-secondary">Close</button>
+        <img id="wellnessScreenshotDialogImage" alt="Saved running app screenshot">
+    </dialog>
+
+    <script type="module" src="../js/wellness.js"></script>
+</body>
+</html>

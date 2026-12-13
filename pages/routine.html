@@ -12,7 +12,7 @@
 </head>
 <body data-access="approved">
     <section class="access-status" aria-label="Account access">
-        <p role="status">Checking your account…</p>
+        <p role="status">Loading your account…</p>
         <div class="access-status__actions" hidden>
             <button type="button" data-retry>Try again</button>
             <button type="button" data-sign-out>Sign out</button>
@@ -28,61 +28,45 @@
 
         <p id="routineStatus" class="routine-status" role="status">Loading the routine…</p>
         <button id="editRoutine" class="routine-button" type="button" hidden>Edit routine</button>
+        <button id="addRoutineCategory" class="routine-button" type="button" hidden>Add schedule</button>
 
         <nav id="routineCategories" class="routine-categories" aria-label="Routine category"></nav>
 
         <form id="routineForm" class="routine-editor routine-card" hidden>
-            <h2>Edit routine category</h2>
-            <label class="category-name-field">Category name <input id="routineCategoryName" maxlength="40" required></label>
-            <fieldset id="routineEditorFields" aria-label="Routine exercises">
-                <div id="routineEditorItems"></div>
-                <div class="routine-actions">
-                    <button id="addRoutineItem" class="routine-button" type="button">Add exercise</button>
-                    <button id="saveRoutine" class="routine-button routine-primary" type="submit">Save routine</button>
-                    <button id="cancelRoutine" class="routine-button" type="button">Cancel</button>
-                </div>
-            </fieldset>
+            <h2>Edit schedule</h2>
+            <label class="category-name-field" for="routineCategoryName">Schedule name <input id="routineCategoryName" maxlength="40" required></label>
+            <button id="removeRoutineCategory" class="routine-button routine-remove" type="button">Remove this schedule</button>
+            <div id="routineEditorSections" class="routine-editor-sections"></div>
+            <div class="routine-actions">
+                <button id="addRoutineSection" class="routine-button" type="button">Add main category</button>
+                <button id="saveRoutine" class="routine-button routine-primary" type="submit">Save schedule</button>
+                <button id="cancelRoutine" class="routine-button" type="button">Cancel</button>
+            </div>
             <p id="routineFormStatus" class="routine-status" role="status"></p>
         </form>
 
         <div id="routineList"></div>
     </main>
 
-    <template id="routineGroupTemplate">
-        <section class="routine-card">
-            <h2></h2>
-            <ol class="routine-list"></ol>
+    <template id="routineSectionTemplate">
+        <section class="routine-edit-section">
+            <header><h3>Main category</h3><button class="routine-button routine-remove remove-routine-section" type="button">Remove category</button></header>
+            <label>Category name <input name="groupName" maxlength="80" required></label>
+            <div class="routine-time-fields">
+                <label>Start time <input name="startTime" type="time" step="60"></label>
+                <label>End time <input name="endTime" type="time" step="60"></label>
+            </div>
+            <p class="routine-duration" aria-live="polite"></p>
+            <div class="routine-edit-asanas" aria-label="Asanas"></div>
+            <button class="routine-button add-routine-asana" type="button">Add asana</button>
         </section>
     </template>
 
-    <template id="routineItemTemplate">
-        <li>
-            <strong class="routine-name"></strong>
-            <p class="routine-instructions"></p>
-        </li>
-    </template>
-
-    <template id="routineEditorTemplate">
-        <fieldset class="routine-edit-item">
-            <legend></legend>
-            <label>
-                Exercise name
-                <input name="name" maxlength="120" required>
-            </label>
-            <label>
-                Group
-                <input name="group" maxlength="80">
-            </label>
-            <label class="routine-edit-instructions">
-                Instructions
-                <textarea name="instructions" maxlength="1200" rows="3"></textarea>
-            </label>
-            <div class="routine-actions">
-                <button class="routine-button" type="button" data-move="-1">Move up</button>
-                <button class="routine-button" type="button" data-move="1">Move down</button>
-                <button class="routine-button routine-remove" type="button">Remove</button>
-            </div>
-        </fieldset>
+    <template id="routineAsanaTemplate">
+        <div class="routine-edit-asana">
+            <label>Asana <input maxlength="120" required></label>
+            <button class="routine-button routine-remove" type="button">Remove</button>
+        </div>
     </template>
 
     <script type="module" src="../js/routine.js"></script>
