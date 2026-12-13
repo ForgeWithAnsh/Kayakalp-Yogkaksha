@@ -272,9 +272,12 @@ body.drawer-open {
 
 .home-greeting-links {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px 14px;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
 }
 
 .home-primary-link,
