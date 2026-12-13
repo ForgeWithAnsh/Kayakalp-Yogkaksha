@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Daily Routine | Kayakalp Yogkaksha</title>
+    <title>Daily Routine | Patanjali Kayakalp Yogkaksha</title>
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/routine.css">
     <link rel="stylesheet" href="../css/access.css">
@@ -29,8 +29,11 @@
         <p id="routineStatus" class="routine-status" role="status">Loading the routine…</p>
         <button id="editRoutine" class="routine-button" type="button" hidden>Edit routine</button>
 
+        <nav id="routineCategories" class="routine-categories" aria-label="Routine category"></nav>
+
         <form id="routineForm" class="routine-editor routine-card" hidden>
-            <h2>Edit daily routine</h2>
+            <h2>Edit routine category</h2>
+            <label class="category-name-field">Category name <input id="routineCategoryName" maxlength="40" required></label>
             <fieldset id="routineEditorFields" aria-label="Routine exercises">
                 <div id="routineEditorItems"></div>
                 <div class="routine-actions">
@@ -55,7 +58,6 @@
     <template id="routineItemTemplate">
         <li>
             <strong class="routine-name"></strong>
-            <p class="routine-timing"></p>
             <p class="routine-instructions"></p>
         </li>
     </template>
@@ -70,14 +72,6 @@
             <label>
                 Group
                 <input name="group" maxlength="80">
-            </label>
-            <label>
-                Duration or time range
-                <input name="duration" maxlength="60">
-            </label>
-            <label>
-                Repetitions
-                <input name="repetitions" maxlength="60">
             </label>
             <label class="routine-edit-instructions">
                 Instructions

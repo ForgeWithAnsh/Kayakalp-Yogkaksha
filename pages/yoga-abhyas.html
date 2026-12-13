@@ -3,118 +3,62 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Yoga Abhyas | Kayakalp Yogkaksha</title>
+    <title>Yoga Abhyas | Patanjali Kayakalp Yogkaksha</title>
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/yoga-abhyas.css">
     <link rel="stylesheet" href="../css/access.css">
-    <script type="module" src="../js/page-access.js"></script>
     <link rel="stylesheet" href="../css/theme.css">
+    <script type="module" src="../js/page-access.js"></script>
 </head>
 <body data-access="approved">
     <section class="access-status" aria-label="Account access">
         <p role="status">Checking your account…</p>
-        <div class="access-status__actions" hidden>
-            <button type="button" data-retry>Try again</button>
-            <button type="button" data-sign-out>Sign out</button>
-        </div>
+        <div class="access-status__actions" hidden><button type="button" data-retry>Try again</button><button type="button" data-sign-out>Sign out</button></div>
     </section>
     <div class="background paper-background" aria-hidden="true"></div>
-
     <main class="yoga-content">
         <header class="yoga-header">
             <a class="back-button" href="../index.html" aria-label="Back to home">←</a>
             <h1>Yoga Abhyas</h1>
         </header>
-
-        <p id="videoStatus" class="video-status">Video tutorials have not been added yet.</p>
-
-        <div class="yoga-library">
-            <article class="asana">
-                <div class="asana-details">
-                    <h2>Sukhasana</h2>
-                    <p>5:00–5:10 AM · 10 minutes</p>
-                </div>
-            </article>
-    
-            <article class="asana">
-                <div class="asana-details">
-                    <h2>Surya Namaskar</h2>
-                    <p>5:10–5:25 AM · 15 minutes</p>
-                </div>
-            </article>
-    
-            <article class="asana">
-                <div class="asana-details">
-                    <h2>Tadasana</h2>
-                    <p>5:25–5:35 AM · 10 minutes</p>
-                </div>
-            </article>
-    
-            <article class="asana">
-                <div class="asana-details">
-                    <h2>Vrikshasana</h2>
-                    <p>5:35–5:45 AM · 10 minutes</p>
-                </div>
-            </article>
-    
-            <article class="asana">
-                <div class="asana-details">
-                    <h2>Bhujangasana</h2>
-                    <p>5:45–5:55 AM · 10 minutes</p>
-                </div>
-            </article>
-    
-            <article class="asana">
-                <div class="asana-details">
-                    <h2>Vajrasana</h2>
-                    <p>5:55–6:05 AM · 10 minutes</p>
-                </div>
-            </article>
-    
-            <article class="asana">
-                <div class="asana-details">
-                    <h2>Trikonasana</h2>
-                    <p>6:05–6:15 AM · 10 minutes</p>
-                </div>
-            </article>
-    
-            <article class="asana">
-                <div class="asana-details">
-                    <h2>Padmasana</h2>
-                    <p>6:15–6:30 AM · 15 minutes</p>
-                </div>
-            </article>
-    
-            <article class="asana">
-                <div class="asana-details">
-                    <h2>Anulom Vilom Pranayama</h2>
-                    <p>6:30–6:45 AM · 15 minutes</p>
-                </div>
-            </article>
-    
-            <article class="asana">
-                <div class="asana-details">
-                    <h2>Kapalbhati Pranayama</h2>
-                    <p>6:45–7:00 AM · 15 minutes</p>
-                </div>
-            </article>
-    
-            <article class="asana">
-                <div class="asana-details">
-                    <h2>Meditation</h2>
-                    <p>7:00–7:15 AM · 15 minutes</p>
-                </div>
-            </article>
-    
-            <article class="asana">
-                <div class="asana-details">
-                    <h2>Shavasana</h2>
-                    <p>7:15–7:25 AM · 10 minutes</p>
-                </div>
-            </article>
-        </div>
+        <p class="yoga-instruction">Click an asana name to see its tutorial video.</p>
+        <p id="yogaStatus" class="video-status" role="status">Loading asanas…</p>
+        <button id="editAsanas" class="yoga-action" type="button" hidden>Edit asana cards</button>
+        <div id="asanaList" class="yoga-library"></div>
     </main>
 
+    <template id="asanaTemplate">
+        <article class="asana">
+            <button class="asana-name" type="button"></button>
+            <p class="asana-empty" hidden>This asan’s video hasn’t been uploaded yet.</p>
+            <div class="asana-actions" hidden>
+                <button class="asana-upload" type="button">Upload video</button>
+                <button class="asana-delete-video" type="button" hidden>Delete my video</button>
+                <input class="asana-file" type="file" accept="video/mp4,video/webm,video/quicktime" hidden>
+            </div>
+        </article>
+    </template>
+
+    <dialog id="asanaVideoDialog" class="asana-dialog" aria-labelledby="asanaVideoTitle">
+        <form method="dialog"><button class="asana-dialog-close" aria-label="Close video">×</button></form>
+        <h2 id="asanaVideoTitle"></h2>
+        <video id="asanaVideo" controls playsinline></video>
+        <a id="downloadAsanaVideo" class="yoga-action" download>Download video</a>
+    </dialog>
+
+    <dialog id="asanaEditor" class="asana-dialog asana-editor" aria-labelledby="asanaEditorTitle">
+        <form id="asanaForm">
+            <h2 id="asanaEditorTitle">Edit asana cards</h2>
+            <div id="asanaEditorRows"></div>
+            <label class="asana-add-field">Add asana<input id="newAsanaName" maxlength="100"></label>
+            <button id="addAsana" class="yoga-action" type="button">Add asana</button>
+            <p id="asanaEditorStatus" role="status"></p>
+            <div class="yoga-actions-row"><button class="yoga-action" type="submit">Save cards</button><button id="cancelAsanaEdit" class="yoga-action" type="button">Cancel</button></div>
+        </form>
+    </dialog>
+    <template id="asanaEditorRowTemplate">
+        <div class="asana-editor-row"><strong></strong><div><button type="button" data-move="-1">↑</button><button type="button" data-move="1">↓</button><button type="button" data-remove>Remove</button></div></div>
+    </template>
     <script type="module" src="../js/yoga-abhyas.js"></script>
 </body>
 </html>

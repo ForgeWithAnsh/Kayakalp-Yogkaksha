@@ -70,6 +70,7 @@
 
         <section class="settings-section" id="adminSettings" hidden>
             <h2>Locations</h2>
+            <p>Use the arrows to set the order shown in location menus.</p>
             <ul class="settings-locations" id="locationList"></ul>
             <form class="settings-form" id="locationSettings">
                 <label for="newLocation">Location name</label>
@@ -77,6 +78,13 @@
                 <button class="settings-button" type="submit">Add location</button>
             </form>
             <p id="adminSettingsStatus" role="status"></p>
+        </section>
+
+        <section class="settings-section" id="rolePermissionsSection" hidden>
+            <h2>Role permissions</h2>
+            <p>Choose which roles can use each staff feature. Admin permissions stay enabled.</p>
+            <div id="rolePermissionMatrix" class="permission-matrix" aria-live="polite"></div>
+            <p id="permissionStatus" role="status"></p>
         </section>
 
     </div>
