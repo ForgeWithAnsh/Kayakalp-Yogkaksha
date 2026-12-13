@@ -14,7 +14,7 @@ import { getMonthlyClassStats, getRecordedAttendanceCounts } from "./app-data.js
 import { initializeProgress } from "./progress.js";
 import { announcementViewerKey, subscribeToAnnouncementReads, subscribeToAnnouncements } from "./announcement-data.js";
 import { getUnreadPriority } from "./announcement-options.js";
-import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { doc, getDoc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { roleHasPermission } from "./role-permissions.js";
 
 const byId = (id) => document.getElementById(id);
@@ -22,6 +22,24 @@ const adminDashboard = byId("adminDashboard");
 const dayFormatter = new Intl.DateTimeFormat("en-IN", {
     timeZone: SESSION_TIME_ZONE, weekday: "long", day: "numeric", month: "long"
 });
+const wellnessFieldLabels = { running: "Running", suryaNamaskar: "Surya Namaskar", weight: "Weight" };
+
+function watchHomeWellnessSession() {
+    const card = byId("homeWellnessSession");
+    const reference = doc(db, "wellnessSessions", getSessionDate());
+    return onSnapshot(reference, (snapshot) => {
+        const session = snapshot.data();
+        if (!snapshot.exists() || session?.status !== "open" || !Array.isArray(session.fields) || !session.fields.length) {
+            card.hidden = true;
+            return;
+        }
+        byId("homeWellnessSessionFields").textContent = `Today’s check-in includes ${session.fields.map((field) => wellnessFieldLabels[field]).filter(Boolean).join(", ")}.`;
+        card.hidden = false;
+    }, (error) => {
+        console.warn("Could not load today’s wellness session", error);
+        card.hidden = true;
+    });
+}
 
 function setupNavigation() {
     const menu = byId("menuButton");
@@ -197,6 +215,7 @@ async function initializeHome() {
 
     setupNavigation();
     showGreeting(user);
+    const stopWellnessSession = watchHomeWellnessSession();
     if (dashboard) {
         void loadDashboard(user);
         void loadDashboardAttendance();
@@ -207,6 +226,7 @@ async function initializeHome() {
     window.addEventListener("pagehide", (event) => {
         if (!event.persisted) {
             stopAnnouncements?.();
+            stopWellnessSession?.();
         }
     });
 }
