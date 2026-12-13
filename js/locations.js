@@ -10,21 +10,28 @@ export async function listLocations({ includeInactive = false, useRegistrationDe
         if (useRegistrationDefaults && error.code === "permission-denied") return { docs: [] };
         throw error;
     });
-    const locations = new Map(initialLocations.map((name) => [name, true]));
+    const locations = new Map(initialLocations.map((name, order) => [name, { active: true, order }]));
     for (const item of snapshot.docs) {
-        const { name, active } = item.data();
-        if (typeof name === "string" && typeof active === "boolean") locations.set(name, active);
+        const { name, active, order } = item.data();
+        if (typeof name === "string" && typeof active === "boolean") {
+            locations.set(name, { active, order: Number.isInteger(order) ? order : initialLocations.length + locations.size });
+        }
     }
     return [...locations]
-        .filter(([, active]) => active || includeInactive)
-        .map(([name, active]) => includeInactive ? { name, active } : name)
-        .sort((first, second) => (first.name ?? first).localeCompare(second.name ?? second));
+        .filter(([, value]) => value.active || includeInactive)
+        .map(([name, value]) => includeInactive ? { name, active: value.active, order: value.order } : name)
+        .sort((first, second) => (first.order ?? 0) - (second.order ?? 0)
+            || (first.name ?? first).localeCompare(second.name ?? second));
 }
 
-export async function setLocationActive(name, active) {
+export async function setLocationActive(name, active, order) {
     const label = name.trim().replace(/\s+/g, " ");
     if (!label || label.length > 80 || label.includes("/")) {
         throw new Error("Use a location name between 1 and 80 characters with no slash.");
     }
-    await setDoc(doc(db, "locations", label), { name: label, active });
+    await setDoc(doc(db, "locations", label), {
+        name: label,
+        active,
+        ...(Number.isInteger(order) ? { order } : {})
+    }, { merge: true });
 }

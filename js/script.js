@@ -1,19 +1,21 @@
 import { renderProfilePhoto } from "./profile-photo.js";
 import {
     canAccessDashboard,
-    canManageAttendance,
     checkSession,
     isAdmin
 } from "./session.js";
 import {
     getApprovedMemberCount,
-    getPendingRequestCount
+    getPendingRequestCount,
+    db
 } from "./firebase.js";
 import { getSessionDate, getSessionHour, SESSION_TIME_ZONE } from "./date.js";
 import { getMonthlyClassStats, getRecordedAttendanceCounts } from "./app-data.js";
 import { initializeProgress } from "./progress.js";
 import { announcementViewerKey, subscribeToAnnouncementReads, subscribeToAnnouncements } from "./announcement-data.js";
 import { getUnreadPriority } from "./announcement-options.js";
+import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { roleHasPermission } from "./role-permissions.js";
 
 const byId = (id) => document.getElementById(id);
 const adminDashboard = byId("adminDashboard");
@@ -64,6 +66,67 @@ function showGreeting(user) {
     const date = byId("homeDate");
     date.dateTime = getSessionDate(now);
     date.textContent = dayFormatter.format(now);
+}
+
+async function initializeBrandPhoto(user) {
+    const button = byId("brandPhotoButton");
+    const input = byId("brandPhotoInput");
+    const reference = doc(db, "siteSettings", "branding");
+    try {
+        const snapshot = await getDoc(reference);
+        const image = snapshot.data()?.photoDataUrl;
+        if (typeof image === "string" && image.startsWith("data:image/")) {
+            button.replaceChildren(Object.assign(document.createElement("img"), { src: image, alt: "" }));
+            button.classList.add("has-photo");
+        }
+    } catch (error) {
+        console.warn("Could not load the organization logo", error);
+    }
+    if (user.role !== "admin") return;
+    button.disabled = false;
+    button.setAttribute("aria-label", "Change organization logo");
+    button.title = "Change organization logo";
+    button.addEventListener("click", () => input.click());
+    input.addEventListener("change", async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024) {
+            input.value = "";
+            window.alert("Choose a JPEG, PNG, or WebP image smaller than 8 MB.");
+            return;
+        }
+        const image = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                const source = new Image();
+                source.onload = () => {
+                    const canvas = document.createElement("canvas");
+                    const ratio = Math.min(1, 256 / Math.max(source.width, source.height));
+                    canvas.width = Math.round(source.width * ratio);
+                    canvas.height = Math.round(source.height * ratio);
+                    canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+                    resolve(canvas.toDataURL("image/jpeg", 0.78));
+                };
+                source.onerror = reject;
+                source.src = reader.result;
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        }).catch(() => null);
+        if (!image) return;
+        button.disabled = true;
+        try {
+            await setDoc(reference, { photoDataUrl: image }, { merge: true });
+            button.replaceChildren(Object.assign(document.createElement("img"), { src: image, alt: "" }));
+            button.classList.add("has-photo");
+        } catch (error) {
+            console.error("Could not save the organization logo", error);
+            window.alert("Could not save the logo. Please try again.");
+        } finally {
+            button.disabled = false;
+            input.value = "";
+        }
+    });
 }
 
 function watchAnnouncementBell(user) {
@@ -119,13 +182,17 @@ async function initializeHome() {
     const dashboard = canAccessDashboard();
     adminDashboard.hidden = !dashboard;
     byId("pendingRequestsCard").hidden = !administrator;
-    byId("attendanceButton").hidden = !canManageAttendance();
-    byId("homeAttendanceCard").hidden = !canManageAttendance();
-    byId("allMembersButton").hidden = !dashboard;
+    const canMarkAttendance = await roleHasPermission(user.role, "manageAttendance").catch(() => false);
+    const canManageMembers = await roleHasPermission(user.role, "manageMembers").catch(() => false);
+    byId("attendanceButton").hidden = !canMarkAttendance;
+    byId("homeAttendanceCard").hidden = !canMarkAttendance;
+    byId("allMembersButton").hidden = !canManageMembers;
+    byId("allMembersCard").hidden = !canManageMembers;
     document.querySelector(".home-account-name").textContent = user.fullName || "My profile";
     byId("profileCard").dataset.profileRole = user.role || "member";
     byId("homeProgressLink").hidden = user.role === "visitor";
     renderProfilePhoto(byId("homeProfileInitial"), user.fullName, user.photoDataUrl);
+    void initializeBrandPhoto(user);
 
     setupNavigation();
     showGreeting(user);

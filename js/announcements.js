@@ -7,10 +7,14 @@ import { initializeAnnouncementComposer } from "./announcement-composer.js";
 import { announcementReactions, canEditAnnouncement, isPinned, sortAnnouncements } from "./announcement-options.js";
 import { getSessionDate, SESSION_TIME_ZONE } from "./date.js";
 import { checkSession, goToPage } from "./session.js";
+import { roleHasPermission } from "./role-permissions.js";
 
 const user = await checkSession().catch(() => null);
 if (user?.role === "visitor") goToPage("../pages/login.html");
-else if (user) initializeAnnouncements(user);
+else if (user) {
+    user.canPublishAnnouncements = await roleHasPermission(user.role, "publishAnnouncements").catch(() => false);
+    initializeAnnouncements(user);
+}
 
 function createPinEditor() {
     const dialog = document.getElementById("announcementPinDialog");
@@ -88,7 +92,7 @@ function initializeAnnouncements(user) {
     const template = document.getElementById("announcementCardTemplate");
     const status = document.getElementById("announcementStatus");
     const uid = announcementViewerKey(user);
-    const canPublish = ["admin", "host"].includes(user.role);
+    const canPublish = user.canPublishAnnouncements === true;
     const composer = canPublish ? initializeAnnouncementComposer(uid) : null;
     const openPinEditor = canPublish ? createPinEditor() : null;
     const dateFormat = new Intl.DateTimeFormat("en-IN", {

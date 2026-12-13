@@ -1,11 +1,12 @@
 import { listLocations, setLocationActive } from "./locations.js";
 import { checkSession, goToPage, isAdmin, signOutUser } from "./session.js";
+import { loadRolePermissions, permissionLabels, roleHasPermission, saveRolePermissions } from "./role-permissions.js";
 
 const user = await checkSession().catch(() => null);
 if (user) {
     document.getElementById("backButton").addEventListener("click", () => goToPage("../index.html"));
     document.getElementById("settingsSignOut").addEventListener("click", async (event) => {
-        if (!window.confirm("Sign out of Kayakalp Yogkaksha?")) return;
+        if (!window.confirm("Sign out of Patanjali Kayakalp Yogkaksha?")) return;
         const button = event.currentTarget;
         button.disabled = true;
         try {
@@ -16,11 +17,15 @@ if (user) {
             document.getElementById("settingsStatus").textContent = "We couldn’t sign you out. Try again.";
         }
     });
-
-    if (isAdmin()) initializeAdminSettings();
+    void initializeSettings(user);
 }
 
-function initializeAdminSettings() {
+async function initializeSettings(user) {
+    if (await roleHasPermission(user.role, "manageLocations").catch(() => false)) initializeLocationSettings();
+    if (isAdmin()) initializePermissionEditor();
+}
+
+function initializeLocationSettings() {
     const admin = document.getElementById("adminSettings");
     const locationName = document.getElementById("newLocation");
     const locationList = document.getElementById("locationList");
@@ -29,49 +34,124 @@ function initializeAdminSettings() {
 
     async function showLocations() {
         const locations = await listLocations({ includeInactive: true });
-        locationList.replaceChildren(...locations.map(({ name, active }) => {
+        locationList.replaceChildren(...locations.map((location, index) => {
             const entry = document.createElement("li");
             const label = document.createElement("span");
-            label.textContent = name;
-            const button = document.createElement("button");
-            button.type = "button";
-            button.textContent = active ? "Deactivate" : "Reactivate";
-            button.setAttribute("aria-label", button.textContent + " " + name);
-            button.addEventListener("click", async () => {
-                if (active && !window.confirm("Remove " + name + " from new registrations?")) return;
-                button.disabled = true;
+            label.textContent = location.name + (location.active ? "" : " (inactive)");
+            const controls = document.createElement("div");
+            controls.className = "location-controls";
+            for (const [offset, text] of [[-1, "Move up"], [1, "Move down"]]) {
+                const move = document.createElement("button");
+                move.type = "button";
+                move.textContent = text;
+                move.disabled = index + offset < 0 || index + offset >= locations.length;
+                move.setAttribute("aria-label", text + " " + location.name);
+                move.addEventListener("click", async () => {
+                    const reordered = [...locations];
+                    [reordered[index], reordered[index + offset]] = [reordered[index + offset], reordered[index]];
+                    move.disabled = true;
+                    try {
+                        await Promise.all(reordered.map((item, order) => setLocationActive(item.name, item.active, order)));
+                        await showLocations();
+                        status.textContent = "Location order saved.";
+                    } catch {
+                        status.textContent = "Could not change the location order.";
+                    }
+                });
+                controls.append(move);
+            }
+            const active = document.createElement("button");
+            active.type = "button";
+            active.textContent = location.active ? "Deactivate" : "Reactivate";
+            active.addEventListener("click", async () => {
+                if (location.active && !window.confirm("Remove " + location.name + " from new registrations?")) return;
+                active.disabled = true;
                 try {
-                    await setLocationActive(name, !active);
+                    await setLocationActive(location.name, !location.active, location.order);
                     await showLocations();
-                    status.textContent = name + (active ? " deactivated." : " reactivated.");
+                    status.textContent = location.name + (location.active ? " deactivated." : " reactivated.");
                 } catch {
                     status.textContent = "We couldn’t update that location. Try again.";
-                } finally {
-                    button.disabled = false;
                 }
             });
-            entry.append(label, button);
+            controls.append(active);
+            entry.append(label, controls);
             return entry;
         }));
     }
 
-    showLocations().catch(() => {
-        status.textContent = "We couldn’t load locations.";
-    });
-
+    showLocations().catch(() => { status.textContent = "We couldn’t load locations."; });
     document.getElementById("locationSettings").addEventListener("submit", async (event) => {
         event.preventDefault();
         const button = event.submitter;
         button.disabled = true;
         try {
-            await setLocationActive(locationName.value, true);
+            const current = await listLocations({ includeInactive: true });
+            const enteredName = locationName.value.trim().replace(/\s+/g, " ");
+            const existing = current.find((item) => item.name.toLowerCase() === enteredName.toLowerCase());
+            await setLocationActive(existing?.name ?? enteredName, true, existing?.order ?? current.length);
             await showLocations();
-            status.textContent = "Location saved.";
+            status.textContent = existing ? "That location is already listed; it is now active." : "Location saved.";
             locationName.value = "";
         } catch {
             status.textContent = "We couldn’t save the location. Check the name and try again.";
-        } finally {
-            button.disabled = false;
-        }
+        } finally { button.disabled = false; }
     });
+
+}
+
+async function initializePermissionEditor() {
+    const section = document.getElementById("rolePermissionsSection");
+    const matrix = document.getElementById("rolePermissionMatrix");
+    const status = document.getElementById("permissionStatus");
+    const roles = await loadRolePermissions().catch(() => null);
+    if (!roles) { status.textContent = "Could not load role permissions."; section.hidden = false; return; }
+    section.hidden = false;
+
+    const heading = document.createElement("div");
+    heading.className = "permission-row permission-heading";
+    heading.append(Object.assign(document.createElement("strong"), { textContent: "Permission" }));
+    for (const role of ["admin", "host", "moderator", "member"]) {
+        const label = document.createElement("strong");
+        label.textContent = role[0].toUpperCase() + role.slice(1);
+        heading.append(label);
+    }
+    matrix.replaceChildren(heading);
+
+    for (const [permission, title] of Object.entries(permissionLabels)) {
+        const row = document.createElement("div");
+        row.className = "permission-row";
+        const name = document.createElement("span");
+        name.textContent = title;
+        row.append(name);
+        for (const role of ["admin", "host", "moderator", "member"]) {
+            const label = document.createElement("label");
+            label.className = "permission-cell";
+            const input = document.createElement("input");
+            input.type = "checkbox";
+            input.checked = roles[role][permission];
+            input.disabled = role === "admin";
+            input.setAttribute("aria-label", `${title}: ${role}`);
+            if (role !== "admin") input.addEventListener("change", () => { roles[role][permission] = input.checked; });
+            label.append(input);
+            row.append(label);
+        }
+        matrix.append(row);
+    }
+
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "settings-button";
+    save.textContent = "Save role permissions";
+    save.addEventListener("click", async () => {
+        save.disabled = true;
+        status.textContent = "Saving permissions…";
+        try {
+            await saveRolePermissions(roles);
+            status.textContent = "Role permissions saved.";
+        } catch {
+            status.textContent = "Could not save permissions. Check the Firestore rules and try again.";
+        } finally { save.disabled = false; }
+    });
+    matrix.after(save);
 }

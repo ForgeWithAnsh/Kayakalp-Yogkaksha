@@ -2,6 +2,7 @@ import { canEditUser } from "./auth.js";
 import { getSessionDate, SESSION_TIME_ZONE } from "./date.js";
 import { getUsersByApprovalStatus, updateMemberRole } from "./firebase.js";
 import { checkSession, getManageableRoles } from "./session.js";
+import { roleHasPermission } from "./role-permissions.js";
 
 const roleNames = {
     admin: "Admin",
@@ -16,8 +17,9 @@ const dateFormat = new Intl.DateTimeFormat("en-IN", {
 });
 const nameOrder = new Intl.Collator("en-IN", { sensitivity: "base", numeric: true });
 
-const user = await checkSession({ roles: ["admin", "host"] }).catch(() => null);
-if (user) initializeMembers(user);
+const user = await checkSession().catch(() => null);
+if (user && await roleHasPermission(user.role, "manageMembers").catch(() => false)) initializeMembers(user);
+else if (user) document.getElementById("memberListStatus").textContent = "Member management is not enabled for your role.";
 
 function memberName(member) {
     return member.fullName || "Unnamed member";

@@ -6,8 +6,8 @@ import {
 } from "./attendance-model.js";
 import { getSessionDate } from "./date.js";
 import { checkSession } from "./session.js";
+import { roleHasPermission } from "./role-permissions.js";
 
-const staffRoles = ["admin", "host", "moderator"];
 const pageSize = 35;
 const byId = (id) => document.getElementById(id);
 const content = byId("attendance-content");
@@ -394,9 +394,9 @@ function openAttendance(user) {
 }
 
 try {
-    const user = await checkSession({ roles: staffRoles });
-    if (user && staffRoles.includes(user.role)) await openAttendance(user);
-    else showMessage("Attendance management is available to authorized staff.", true);
+    const user = await checkSession();
+    if (user && await roleHasPermission(user.role, "manageAttendance")) await openAttendance(user);
+    else showMessage("Attendance management is not enabled for your role.", true);
 } catch {
     showMessage("Could not verify your access. Reload the page to try again.", true);
 }
