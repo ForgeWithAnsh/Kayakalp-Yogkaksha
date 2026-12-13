@@ -77,7 +77,8 @@ function setGreetingStyle({ fontFamily = "serif", color = "#143b2a", fontSize = 
     };
     title.style.font = families[fontFamily] ?? families.serif;
     title.style.color = /^#[0-9a-f]{6}$/i.test(color) ? color : "#143b2a";
-    title.style.fontSize = `clamp(22px, ${Math.min(64, Math.max(22, Number(fontSize) || 40)}px, 64px)`;
+    const clampedFontSize = Math.min(64, Math.max(22, Number(fontSize) || 40));
+    title.style.fontSize = `clamp(22px, ${clampedFontSize}px, 64px)`;
 }
 
 async function compressGreetingImage(file) {
