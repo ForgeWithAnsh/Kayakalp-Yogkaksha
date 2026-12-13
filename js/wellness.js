@@ -1,7 +1,7 @@
 import {
-    collection, doc, getDoc, limit, orderBy, query, serverTimestamp, writeBatch
+    collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, where, writeBatch
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import { callFunction, db } from "./firebase.js";
+import { db } from "./firebase.js";
 import { getSessionDate } from "./date.js";
 import { checkSession } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
@@ -70,6 +70,21 @@ async function initializeWellness(user) {
     let loadedDate = today;
     let memberNames = new Map([[user.uid, user.fullName || "My account"]]);
 
+    function canEditSelectedEntry(date = dateInput.value) {
+        return !canManage || user.role === "admin" || date === today;
+    }
+
+    function updateEntryEditability() {
+        const editable = canEditSelectedEntry();
+        for (const id of ["suryaCount", "weightKg", "runningMinutes", "runningDistance", "runningScreenshot"]) {
+            byId(id).disabled = !editable;
+        }
+        saveButton.disabled = saving || !editable;
+        if (!editable) {
+            status.textContent = "Past entries are view-only for your role. Admins can edit any date.";
+        }
+    }
+
     if (!canSubmit && !canManage) {
         accessMessage.hidden = false;
         accessText.textContent = "Your role doesn’t currently have access to submit or manage wellness records.";
@@ -90,8 +105,22 @@ async function initializeWellness(user) {
     }
 
     async function loadRoster() {
-        const result = await callFunction("getWellnessMembers", {});
-        const members = Array.isArray(result?.members) ? result.members : [];
+        if (user.role !== "admin" && !user.park) {
+            throw new Error("Your account has no assigned park. Ask an administrator to assign one.");
+        }
+        const source = user.role === "admin" ? "users" : "attendanceRoster";
+        const filters = [where("approvalStatus", "==", "approved")];
+        if (user.role !== "admin") filters.push(where("park", "==", user.park));
+        const snapshot = await getDocs(query(collection(db, source), ...filters));
+        const members = snapshot.docs.map((document) => {
+            const data = document.data();
+            return {
+                uid: document.id,
+                fullName: data.fullName || "Unnamed member",
+                memberId: data.memberId || "",
+                park: data.park || ""
+            };
+        });
         if (!members.some((member) => member.uid === user.uid)) {
             members.push({ uid: user.uid, fullName: user.fullName || "My account", memberId: user.memberId || "" });
         }
@@ -167,6 +196,7 @@ async function initializeWellness(user) {
             return false;
         } finally {
             isLoadingForm = false;
+            updateEntryEditability();
         }
     }
 
@@ -212,7 +242,7 @@ async function initializeWellness(user) {
         const edit = document.createElement("button");
         edit.type = "button";
         edit.className = "wellness-secondary";
-        edit.textContent = "Edit";
+        edit.textContent = canEditSelectedEntry(entry.date) ? "Edit" : "View";
         edit.addEventListener("click", async () => {
             dateInput.value = entry.date;
             await loadEntry(entry.date);
@@ -271,6 +301,10 @@ async function initializeWellness(user) {
     async function saveEntry(event) {
         event.preventDefault();
         if (saving) return;
+        if (!canEditSelectedEntry()) {
+            status.textContent = "Past entries are view-only for your role. Admins can edit any date.";
+            return;
+        }
         const count = byId("suryaCount").value === "" ? null : Number(byId("suryaCount").value);
         const weight = byId("weightKg").value === "" ? null : Number(byId("weightKg").value);
         const minutes = byId("runningMinutes").value === "" ? null : Number(byId("runningMinutes").value);
@@ -331,7 +365,7 @@ async function initializeWellness(user) {
             status.textContent = error.message || "Could not save this entry. Check your permissions and try again.";
         } finally {
             saving = false;
-            saveButton.disabled = false;
+            saveButton.disabled = !canEditSelectedEntry();
         }
     }
 

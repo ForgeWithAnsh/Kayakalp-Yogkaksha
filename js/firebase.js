@@ -15,6 +15,7 @@ import {
     query,
     serverTimestamp,
     setDoc,
+    updateDoc,
     where
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import {
@@ -109,7 +110,7 @@ export async function updateApprovalStatus(uid, status) {
 }
 
 export async function updateMemberRole(uid, role) {
-    return callFunction("setMemberRole", { uid, role });
+    await updateDoc(doc(db, "users", uid), { role });
 }
 
 export async function getMemberAttendance(uid, date = getSessionDate()) {

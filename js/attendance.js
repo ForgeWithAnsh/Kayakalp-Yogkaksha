@@ -1,4 +1,4 @@
-import { loadAttendanceDay, refreshAttendanceRoster, saveAttendanceDay } from "./attendance-data.js";
+import { loadAttendanceDay, saveAttendanceDay } from "./attendance-data.js";
 import {
     attendanceLabels,
     describeAttendance,
@@ -118,7 +118,6 @@ function openAttendance(user) {
     let saving = false;
     let selectedDate = getSessionDate();
     let configuredLocations = null;
-    let rosterRefreshAttempted = false;
 
     date.value = selectedDate;
     date.max = selectedDate;
@@ -264,23 +263,13 @@ function openAttendance(user) {
         renderControls();
         renderRows();
         try {
-            let [data, locations] = await Promise.all([
-                loadAttendanceDay({ date: selectedDate, park: parkScoped ? user.park : null }),
+            const [data, locations] = await Promise.all([
+                loadAttendanceDay({ date: selectedDate, park: parkScoped ? user.park : null, role: user.role }),
                 parkScoped ? Promise.resolve([]) : listLocations().catch(() => null)
             ]);
             if (ticket !== requestId) return;
-            if (!data.members.length && !rosterRefreshAttempted) {
-                rosterRefreshAttempted = true;
-                try {
-                    await refreshAttendanceRoster();
-                    if (ticket !== requestId) return;
-                    data = await loadAttendanceDay({ date: selectedDate, park: parkScoped ? user.park : null });
-                } catch (rosterError) {
-                    console.warn("Could not refresh the attendance roster; showing available records", rosterError);
-                }
-            }
-            if (ticket !== requestId) return;
-            const canEditPark = (park) => administrator || (Boolean(user.park) && park === user.park);
+            const canEditPark = (park) => administrator
+                || (Boolean(user.park) && park === user.park && selectedDate === getSessionDate());
             rows = makeRows(data, selectedDate, canEditPark);
             configuredLocations = locations;
             updateLocations(data);

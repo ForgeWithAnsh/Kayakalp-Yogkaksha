@@ -1,6 +1,7 @@
 import {
     collection,
     doc,
+    getDocs,
     getDocsFromServer,
     query,
     where
@@ -11,22 +12,20 @@ function documents(snapshot) {
     return snapshot.docs.map((document) => ({ ...document.data(), uid: document.id }));
 }
 
-export async function loadAttendanceDay({ date, park }) {
+export async function loadAttendanceDay({ date, park, role }) {
     const locationFilters = park ? [where("park", "==", park)] : [];
     const sessionRef = doc(db, "sessions", date);
-    const roster = query(
-        collection(db, "attendanceRoster"),
-        where("approvalStatus", "==", "approved"),
-        ...locationFilters
-    );
     const attendance = query(collection(sessionRef, "attendance"), ...locationFilters);
-    const [members, records] = await Promise.all([
-        getDocsFromServer(roster),
+    const [roster, records] = await Promise.all([
+        role === "admin"
+            ? getDocs(query(collection(db, "users"), where("approvalStatus", "==", "approved")))
+                .then((snapshot) => ({ members: documents(snapshot) }))
+            : callFunction("getAttendanceMembers", {}),
         getDocsFromServer(attendance)
     ]);
 
     return {
-        members: documents(members),
+        members: roster.members ?? [],
         records: documents(records)
     };
 }
@@ -35,6 +34,3 @@ export function saveAttendanceDay({ date, changes }) {
     return callFunction("saveManualAttendance", { date, changes });
 }
 
-export function refreshAttendanceRoster() {
-    return callFunction("refreshAttendanceRoster", {});
-}

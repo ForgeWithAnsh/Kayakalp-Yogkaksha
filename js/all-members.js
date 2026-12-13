@@ -111,7 +111,14 @@ function initializeMembers(user) {
         for (const [id, value] of Object.entries(values)) {
             document.getElementById(id).textContent = value || "—";
         }
-        manageButton.hidden = member.uid === user.uid || !canEditUser(member.role);
+        manageButton.hidden = !canManageTarget(member);
+    }
+
+    function canManageTarget(member) {
+        return Boolean(member)
+            && member.uid !== user.uid
+            && canEditUser(member.role)
+            && (user.role !== "host" || member.park === user.park);
     }
 
     function openProfile(member) {
@@ -166,7 +173,7 @@ function initializeMembers(user) {
 
     function openRoleEditor() {
         const member = selectedMember;
-        if (!member || member.uid === user.uid || !canEditUser(member.role)) return;
+        if (!canManageTarget(member)) return;
 
         const choices = getManageableRoles().filter((role) => role !== member.role);
         const options = choices.map((role) => {
@@ -195,7 +202,7 @@ function initializeMembers(user) {
 
         const member = selectedMember;
         const role = new FormData(roleForm).get("role");
-        if (!getManageableRoles().includes(role) || role === member.role || !canEditUser(member.role)) return;
+        if (!getManageableRoles().includes(role) || role === member.role || !canManageTarget(member)) return;
 
         if (!window.confirm("Change " + memberName(member) + "’s role to " + roleNames[role] + "?")) return;
 
