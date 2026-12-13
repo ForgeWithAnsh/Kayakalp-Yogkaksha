@@ -1,4 +1,4 @@
-import { loadAttendanceDay, saveAttendanceDay } from "./attendance-data.js";
+import { loadAttendanceDay, refreshAttendanceRoster, saveAttendanceDay } from "./attendance-data.js";
 import {
     attendanceLabels,
     describeAttendance,
@@ -7,6 +7,7 @@ import {
 import { getSessionDate } from "./date.js";
 import { checkSession } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
+import { listLocations } from "./locations.js";
 
 const pageSize = 35;
 const byId = (id) => document.getElementById(id);
@@ -53,7 +54,7 @@ function makeRows({ members, records }, selectedDate, moderator) {
         const record = recordByMember.get(member.uid);
         const firstDay = joinedOn(member.joinedAt);
         if (record || !firstDay || firstDay <= selectedDate) {
-            rows.push({ member, record, editable: Boolean(member.park) || (!moderator && Boolean(record)) });
+            rows.push({ member, record, editable: !moderator || Boolean(member.park) });
         }
         recordByMember.delete(member.uid);
     }
@@ -64,7 +65,7 @@ function makeRows({ members, records }, selectedDate, moderator) {
             memberId: record.memberId,
             park: record.park
         };
-        rows.push({ member, record, editable: !moderator });
+        rows.push({ member, record, editable: !moderator || Boolean(record.park) });
     }
     return rows.sort((a, b) => a.member.fullName.localeCompare(b.member.fullName));
 }
@@ -114,6 +115,8 @@ function openAttendance(user) {
     let editing = false;
     let saving = false;
     let selectedDate = getSessionDate();
+    let configuredLocations = null;
+    let rosterRefreshAttempted = false;
 
     date.value = selectedDate;
     date.max = selectedDate;
@@ -240,7 +243,7 @@ function openAttendance(user) {
         for (const { park } of [...members, ...records]) {
             if (park) knownLocations.add(park);
         }
-        const options = [...knownLocations].sort((a, b) => a.localeCompare(b));
+        const options = configuredLocations ?? [...knownLocations].sort((a, b) => a.localeCompare(b));
         locationSelect.replaceChildren(new Option("All Locations", ""), ...options.map((park) => new Option(park, park)));
         locationSelect.value = selected;
     }
@@ -259,9 +262,20 @@ function openAttendance(user) {
         renderControls();
         renderRows();
         try {
-            const data = await loadAttendanceDay({ date: selectedDate, park: moderator ? user.park : null });
+            let [data, locations] = await Promise.all([
+                loadAttendanceDay({ date: selectedDate, park: moderator ? user.park : null }),
+                moderator ? Promise.resolve([]) : listLocations().catch(() => null)
+            ]);
+            if (ticket !== requestId) return;
+            if (!data.members.length && !rosterRefreshAttempted) {
+                rosterRefreshAttempted = true;
+                await refreshAttendanceRoster();
+                if (ticket !== requestId) return;
+                data = await loadAttendanceDay({ date: selectedDate, park: moderator ? user.park : null });
+            }
             if (ticket !== requestId) return;
             rows = makeRows(data, selectedDate, moderator);
+            configuredLocations = locations;
             updateLocations(data);
             renderSummary(scopedRows());
             loaded = true;

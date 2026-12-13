@@ -7,15 +7,17 @@ export const permissionLabels = Object.freeze({
     manageYogaLibrary: "Add, remove, and reorder asanas",
     uploadYogaVideos: "Upload or remove asana videos",
     manageAttendance: "Mark attendance",
+    submitWellness: "Submit personal wellness log",
+    manageWellness: "View and edit wellness records",
     publishAnnouncements: "Publish announcements",
     manageMembers: "View members and manage roles"
 });
 
 export const defaultRolePermissions = Object.freeze({
     admin: Object.fromEntries(Object.keys(permissionLabels).map((key) => [key, true])),
-    host: { manageLocations: false, manageRoutine: true, manageYogaLibrary: false, uploadYogaVideos: true, manageAttendance: true, publishAnnouncements: true, manageMembers: true },
-    moderator: { manageLocations: false, manageRoutine: false, manageYogaLibrary: false, uploadYogaVideos: false, manageAttendance: true, publishAnnouncements: false, manageMembers: false },
-    member: Object.fromEntries(Object.keys(permissionLabels).map((key) => [key, false]))
+    host: { manageLocations: false, manageRoutine: true, manageYogaLibrary: false, uploadYogaVideos: true, manageAttendance: true, submitWellness: true, manageWellness: true, publishAnnouncements: true, manageMembers: true },
+    moderator: { manageLocations: false, manageRoutine: false, manageYogaLibrary: false, uploadYogaVideos: false, manageAttendance: true, submitWellness: true, manageWellness: false, publishAnnouncements: false, manageMembers: false },
+    member: { ...Object.fromEntries(Object.keys(permissionLabels).map((key) => [key, false])), submitWellness: true }
 });
 
 const permissionRef = doc(db, "rolePermissions", "config");

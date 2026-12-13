@@ -3,196 +3,334 @@ import { db } from "./firebase.js";
 import { checkSession } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
 
-const categoryDefaults = {
-    mwf: { label: "MWF", items: [
-        ["Warm-up & Dynamic Yoga", ["Sukshma Vyayam", "Surya Namaskar", "Hanuman Dand"]],
-        ["Standing Asanas", ["Tadasana", "Vrikshasana", "Trikonasana"]],
-        ["Sitting Asanas", ["Vajrasana", "Padmasana", "Paschimottanasana"]],
-        ["Prone & Supine Asanas", ["Bhujangasana", "Shalabhasana", "Shavasana"]],
-        ["Pranayama", ["Kapalbhati", "Anulom Vilom", "Bhramari"]],
-        ["Meditation & Relaxation", ["Om Chanting", "Meditation"]]
-    ].flatMap(([group, names]) => names.map((name) => ({ name, group, instructions: "" }))) },
-    tts: { label: "TTS", items: [] },
-    sunday: { label: "Sunday", items: [] }
-};
-const categoryIds = Object.keys(categoryDefaults);
-const fields = ["name", "group", "instructions"];
-const itemLimit = 40;
-const cloneDefaults = () => structuredClone(categoryDefaults);
+const defaultCategories = [
+    {
+        id: "mwf", label: "MWF", groups: [
+            { name: "Warm-up and dynamic yoga", startTime: "", endTime: "", asanas: ["Sukshma Vyayam", "Surya Namaskar", "Hanuman Dand"] },
+            { name: "Standing Asanas", startTime: "", endTime: "", asanas: ["Tadasana", "Vrikshasana", "Trikonasana"] },
+            { name: "Sitting Asanas", startTime: "", endTime: "", asanas: ["Vajrasana", "Padmasana", "Paschimottanasana"] },
+            { name: "Prone and supine asanas", startTime: "", endTime: "", asanas: ["Bhujangasana", "Shalabhasana", "Shavasana"] },
+            { name: "Pranayama", startTime: "", endTime: "", asanas: ["Kapalbhati", "Anulom Vilom", "Bhramari"] },
+            { name: "Meditation and relaxation", startTime: "", endTime: "", asanas: ["Om Chanting", "Meditation"] }
+        ]
+    },
+    { id: "tts", label: "TTS", groups: [] },
+    { id: "sat", label: "Sat", groups: [] }
+];
+const maxSchedules = 7;
+const maxGroups = 20;
+const maxAsanas = 40;
+const clone = (value) => structuredClone(value);
+const byId = (id) => document.getElementById(id);
 
 const user = await checkSession().catch(() => null);
-if (user) initializeRoutine(user);
+if (user) void initializeRoutine(user);
 
-function normalizeCategories(snapshot) {
-    if (!snapshot.exists()) return cloneDefaults();
-    const data = snapshot.data();
-    if (data.categories && typeof data.categories === "object") {
-        return Object.fromEntries(categoryIds.map((id) => {
-            const saved = data.categories[id] ?? categoryDefaults[id];
-            if (typeof saved.label !== "string" || !Array.isArray(saved.items) || saved.items.length > itemLimit) {
-                throw new Error("Invalid routine category.");
-            }
-            const items = saved.items.map((item) => {
-                if (typeof item?.name !== "string" || !item.name.trim()) throw new Error("Invalid routine exercise.");
-                return Object.fromEntries(fields.map((field) => [field, typeof item[field] === "string" ? item[field] : ""]));
-            });
-            return [id, { label: saved.label, items }];
+function scheduleId() {
+    return `schedule-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function normalizeGroup(group = {}) {
+    return {
+        name: typeof group.name === "string" ? group.name : "",
+        startTime: typeof group.startTime === "string" ? group.startTime : "",
+        endTime: typeof group.endTime === "string" ? group.endTime : "",
+        asanas: Array.isArray(group.asanas)
+            ? group.asanas.filter((asana) => typeof asana === "string").slice(0, maxAsanas)
+            : []
+    };
+}
+
+function migrateLegacyCategory(id, saved) {
+    const items = Array.isArray(saved?.items) ? saved.items : [];
+    const groups = [];
+    for (const item of items) {
+        const name = typeof item?.group === "string" && item.group.trim() ? item.group.trim() : "Exercises";
+        let group = groups.at(-1);
+        if (!group || group.name !== name) {
+            group = { name, startTime: "", endTime: "", asanas: [] };
+            groups.push(group);
+        }
+        if (typeof item?.name === "string" && item.name.trim()) group.asanas.push(item.name.trim());
+    }
+    const label = id === "sunday" ? "Sat" : (typeof saved?.label === "string" ? saved.label : id.toUpperCase());
+    return { id, label, groups: groups.slice(0, maxGroups).map(normalizeGroup) };
+}
+
+function normalizeSchedule(snapshot) {
+    if (!snapshot.exists()) return clone(defaultCategories);
+    const saved = snapshot.data()?.categories;
+    if (Array.isArray(saved)) {
+        return saved.slice(0, maxSchedules).map((category) => ({
+            id: typeof category?.id === "string" ? category.id : scheduleId(),
+            label: typeof category?.label === "string" ? category.label : "Schedule",
+            groups: Array.isArray(category?.groups) ? category.groups.slice(0, maxGroups).map(normalizeGroup) : []
         }));
     }
-    const defaults = cloneDefaults();
-    if (Array.isArray(data.items)) defaults.mwf.items = data.items.map((item) => ({
-        name: item.name, group: item.group || "", instructions: item.instructions || ""
-    }));
-    return defaults;
+    if (saved && typeof saved === "object") {
+        const legacyOrder = ["mwf", "tts", "sunday", "sat"];
+        return Object.entries(saved)
+            .sort(([first], [second]) => {
+                const firstIndex = legacyOrder.indexOf(first);
+                const secondIndex = legacyOrder.indexOf(second);
+                return (firstIndex < 0 ? Infinity : firstIndex) - (secondIndex < 0 ? Infinity : secondIndex)
+                    || first.localeCompare(second);
+            })
+            .slice(0, maxSchedules)
+            .map(([id, category]) => migrateLegacyCategory(id, category));
+    }
+    return clone(defaultCategories);
+}
+
+function durationMinutes(start, end) {
+    if (!start || !end) return null;
+    const [startHour, startMinute] = start.split(":").map(Number);
+    const [endHour, endMinute] = end.split(":").map(Number);
+    const duration = endHour * 60 + endMinute - (startHour * 60 + startMinute);
+    return duration > 0 ? duration : null;
+}
+
+function formatDuration(minutes) {
+    if (!Number.isInteger(minutes)) return "Time not set";
+    const hours = Math.floor(minutes / 60);
+    const remainder = minutes % 60;
+    return [hours ? `${hours} hr${hours === 1 ? "" : "s"}` : "", remainder ? `${remainder} min` : ""]
+        .filter(Boolean).join(" ") || "0 min";
 }
 
 async function initializeRoutine(user) {
     const reference = doc(db, "routines", "daily");
-    const list = document.getElementById("routineList");
-    const status = document.getElementById("routineStatus");
-    const groupTemplate = document.getElementById("routineGroupTemplate");
-    const itemTemplate = document.getElementById("routineItemTemplate");
-    const categoryNav = document.getElementById("routineCategories");
-    const categoryName = document.getElementById("routineCategoryName");
-    const form = document.getElementById("routineForm");
-    const editorFields = document.getElementById("routineEditorFields");
-    const editorItems = document.getElementById("routineEditorItems");
-    const editorTemplate = document.getElementById("routineEditorTemplate");
-    const edit = document.getElementById("editRoutine");
-    const add = document.getElementById("addRoutineItem");
-    const cancel = document.getElementById("cancelRoutine");
-    const formStatus = document.getElementById("routineFormStatus");
-    const canManage = await roleHasPermission(user.role, "manageRoutine").catch(() => false);
+    const list = byId("routineList");
+    const status = byId("routineStatus");
+    const nav = byId("routineCategories");
+    const edit = byId("editRoutine");
+    const addSchedule = byId("addRoutineCategory");
+    const form = byId("routineForm");
+    const nameInput = byId("routineCategoryName");
+    const sections = byId("routineEditorSections");
+    const sectionTemplate = byId("routineSectionTemplate");
+    const asanaTemplate = byId("routineAsanaTemplate");
+    const addSection = byId("addRoutineSection");
+    const removeCategory = byId("removeRoutineCategory");
+    const cancel = byId("cancelRoutine");
+    const formStatus = byId("routineFormStatus");
+    const canManage = user.role === "admin" || await roleHasPermission(user.role, "manageRoutine").catch(() => false);
+
+    let categories = clone(defaultCategories);
     let baseline = null;
-    let categories = cloneDefaults();
-    let activeCategory = "mwf";
+    let activeId = categories[0].id;
+    let editing = false;
     let saving = false;
 
-    function renderCategories() {
-        categoryNav.replaceChildren(...categoryIds.map((id) => {
+    function activeCategory() {
+        return categories.find((category) => category.id === activeId) ?? categories[0];
+    }
+
+    function renderView() {
+        nav.replaceChildren(...categories.map((category) => {
             const button = document.createElement("button");
             button.type = "button";
             button.className = "routine-category";
-            button.textContent = categories[id].label;
-            button.setAttribute("aria-pressed", String(id === activeCategory));
+            button.textContent = category.label;
+            button.setAttribute("aria-pressed", String(category.id === activeId));
             button.addEventListener("click", () => {
-                if (!form.hidden && !window.confirm("Discard unsaved routine edits?")) return;
+                if (editing && !window.confirm("Discard unsaved routine edits?")) return;
+                editing = false;
+                if (baseline) categories = clone(baseline);
+                activeId = categories.some((item) => item.id === category.id) ? category.id : categories[0].id;
                 form.hidden = true;
-                edit.hidden = !canManage;
-                activeCategory = id;
+                addSchedule.hidden = !canManage;
                 render();
             });
             return button;
         }));
-    }
 
-    function render() {
-        const items = categories[activeCategory].items;
-        const groups = [];
-        let currentGroup;
-        let previousName;
-        for (const [index, item] of items.entries()) {
-            const groupName = item.group || "Exercises";
-            if (groupName !== previousName) {
-                const card = groupTemplate.content.firstElementChild.cloneNode(true);
-                card.querySelector("h2").textContent = groupName;
-                currentGroup = card.querySelector("ol");
-                currentGroup.start = index + 1;
-                groups.push(card);
-                previousName = groupName;
+        const category = activeCategory();
+        list.replaceChildren(...category.groups.map((group) => {
+            const card = document.createElement("section");
+            card.className = "routine-card routine-group-card";
+            const heading = document.createElement("h2");
+            heading.textContent = group.name;
+            const times = document.createElement("p");
+            times.className = "routine-group-time";
+            const duration = durationMinutes(group.startTime, group.endTime);
+            times.textContent = duration === null
+                ? "Time not set"
+                : `${group.startTime}–${group.endTime} · ${formatDuration(duration)}`;
+            const asanas = document.createElement("ul");
+            asanas.className = "routine-asana-list";
+            for (const asana of group.asanas) {
+                const row = document.createElement("li");
+                row.textContent = asana;
+                asanas.append(row);
             }
-            const row = itemTemplate.content.firstElementChild.cloneNode(true);
-            row.querySelector(".routine-name").textContent = item.name;
-            row.querySelector(".routine-instructions").textContent = item.instructions;
-            currentGroup.append(row);
-        }
-        list.replaceChildren(...groups);
-        status.textContent = items.length ? "" : "No exercises are scheduled for this category.";
-        renderCategories();
+            card.append(heading, times, asanas);
+            return card;
+        }));
+        status.textContent = category.groups.length ? "" : "No routine categories have been added for this schedule.";
+        edit.hidden = !canManage || editing;
+        addSchedule.hidden = !canManage || editing || categories.length >= maxSchedules;
     }
 
-    async function loadRoutine() {
-        edit.hidden = true;
-        status.textContent = "Loading the routine…";
-        try {
-            baseline = normalizeCategories(await getDoc(reference));
-            categories = structuredClone(baseline);
-            render();
-            edit.hidden = !canManage;
-        } catch {
-            status.textContent = "Could not load the routine. Reload the page to try again.";
-        }
+    function appendAsana(container, value = "") {
+        const row = asanaTemplate.content.firstElementChild.cloneNode(true);
+        const input = row.querySelector("input");
+        input.value = value;
+        row.querySelector("button").addEventListener("click", () => row.remove());
+        container.append(row);
     }
 
-    function updateRowControls() {
-        const rows = Array.from(editorItems.children);
-        for (const [index, row] of rows.entries()) {
-            row.querySelector("legend").textContent = "Exercise " + (index + 1);
-            row.querySelector('[data-move="-1"]').disabled = index === 0;
-            row.querySelector('[data-move="1"]').disabled = index === rows.length - 1;
-        }
-        add.disabled = rows.length >= itemLimit;
-    }
-
-    function createEditorRow(item = {}) {
-        const row = editorTemplate.content.firstElementChild.cloneNode(true);
-        for (const field of fields) row.querySelector('[name="' + field + '"]').value = item[field] ?? "";
-        row.querySelector('[data-move="-1"]').addEventListener("click", () => {
-            row.previousElementSibling?.before(row); updateRowControls(); row.querySelector("[name=name]").focus();
-        });
-        row.querySelector('[data-move="1"]').addEventListener("click", () => {
-            row.nextElementSibling?.after(row); updateRowControls(); row.querySelector("[name=name]").focus();
-        });
-        row.querySelector(".routine-remove").addEventListener("click", () => {
-            const sibling = row.nextElementSibling ?? row.previousElementSibling;
-            row.remove(); updateRowControls(); (sibling?.querySelector("[name=name]") ?? add).focus();
-        });
-        return row;
+    function appendSection(group = {}) {
+        const section = sectionTemplate.content.firstElementChild.cloneNode(true);
+        section.querySelector('[name="groupName"]').value = group.name ?? "";
+        section.querySelector('[name="startTime"]').value = group.startTime ?? "";
+        section.querySelector('[name="endTime"]').value = group.endTime ?? "";
+        const asanaList = section.querySelector(".routine-edit-asanas");
+        const durationLabel = section.querySelector(".routine-duration");
+        const updateDuration = () => {
+            const start = section.querySelector('[name="startTime"]').value;
+            const end = section.querySelector('[name="endTime"]').value;
+            const duration = durationMinutes(start, end);
+            durationLabel.textContent = !start && !end
+                ? "Duration will be calculated from the times you enter."
+                : duration === null ? "End time must be later than start time." : `Duration: ${formatDuration(duration)}`;
+        };
+        for (const asana of group.asanas ?? []) appendAsana(asanaList, asana);
+        section.querySelector('[name="startTime"]').addEventListener("input", updateDuration);
+        section.querySelector('[name="endTime"]').addEventListener("input", updateDuration);
+        section.querySelector(".add-routine-asana").addEventListener("click", () => appendAsana(asanaList));
+        section.querySelector(".remove-routine-section").addEventListener("click", () => section.remove());
+        updateDuration();
+        sections.append(section);
     }
 
     function openEditor() {
-        editorItems.replaceChildren(...categories[activeCategory].items.map(createEditorRow));
-        categoryName.value = categories[activeCategory].label;
-        updateRowControls(); formStatus.textContent = ""; edit.hidden = true; form.hidden = false;
-        (editorItems.querySelector("[name=name]") ?? categoryName).focus();
+        const category = activeCategory();
+        editing = true;
+        nameInput.value = category.label;
+        sections.replaceChildren();
+        category.groups.forEach(appendSection);
+        formStatus.textContent = "";
+        form.hidden = false;
+        renderView();
+        form.hidden = false;
+        edit.hidden = true;
+        addSchedule.hidden = true;
+        nameInput.focus();
+    }
+
+    function addNewSchedule() {
+        if (!canManage || categories.length >= maxSchedules) return;
+        const category = { id: scheduleId(), label: "New schedule", groups: [] };
+        categories.push(category);
+        activeId = category.id;
+        openEditor();
+    }
+
+    function readEditor() {
+        const category = {
+            id: activeId,
+            label: nameInput.value.trim(),
+            groups: Array.from(sections.querySelectorAll(".routine-edit-section"), (section) => ({
+                name: section.querySelector('[name="groupName"]').value.trim(),
+                startTime: section.querySelector('[name="startTime"]').value,
+                endTime: section.querySelector('[name="endTime"]').value,
+                asanas: Array.from(section.querySelectorAll(".routine-edit-asana input"), (input) => input.value.trim()).filter(Boolean)
+            }))
+        };
+        return category;
     }
 
     async function saveRoutine(event) {
         event.preventDefault();
         if (!canManage || saving) return;
-        const next = Array.from(editorItems.children, (row) => Object.fromEntries(
-            fields.map((field) => [field, row.querySelector('[name="' + field + '"]').value.trim()])
-        ));
-        const label = categoryName.value.trim();
-        if (!label || next.some((item) => !item.name)) {
-            formStatus.textContent = "Enter a category name and a name for each exercise."; return;
+        const updatedCategory = readEditor();
+        if (!updatedCategory.label || updatedCategory.groups.length > maxGroups
+            || updatedCategory.groups.some((group) => !group.name || (group.startTime && !group.endTime)
+                || (!group.startTime && group.endTime)
+                || (group.startTime && durationMinutes(group.startTime, group.endTime) === null)
+                || group.asanas.length > maxAsanas)) {
+            formStatus.textContent = "Add a schedule name and valid main categories. Set both times, with the end after the start.";
+            return;
         }
-        saving = true; editorFields.disabled = true; categoryName.disabled = true; formStatus.textContent = "Saving…";
+        if (updatedCategory.groups.reduce((total, group) => total + group.asanas.length, 0) > maxAsanas) {
+            formStatus.textContent = `A schedule can contain up to ${maxAsanas} asanas.`;
+            return;
+        }
+        saving = true;
+        byId("saveRoutine").disabled = true;
+        formStatus.textContent = "Saving routine…";
+        const updated = categories.map((category) => category.id === activeId ? updatedCategory : category);
         try {
-            const updated = structuredClone(categories);
-            updated[activeCategory] = { label, items: next };
             await runTransaction(db, async (transaction) => {
-                const latest = normalizeCategories(await transaction.get(reference));
+                const latest = normalizeSchedule(await transaction.get(reference));
                 if (JSON.stringify(latest) !== JSON.stringify(baseline)) {
-                    const error = new Error("Routine changed elsewhere."); error.code = "routine/conflict"; throw error;
+                    const error = new Error("The routine changed while you were editing.");
+                    error.code = "routine/conflict";
+                    throw error;
                 }
                 transaction.set(reference, { categories: updated });
             });
-            categories = updated; baseline = structuredClone(updated); render(); form.hidden = true;
-            edit.hidden = false; status.textContent = "Routine saved."; edit.focus();
+            categories = updated;
+            baseline = clone(updated);
+            editing = false;
+            form.hidden = true;
+            render();
+            status.textContent = "Routine saved.";
         } catch (error) {
             formStatus.textContent = error.code === "routine/conflict"
-                ? "The routine changed while you were editing. Cancel and reopen the editor to load the latest version."
-                : "Could not save the routine. Please try again.";
-        } finally { saving = false; editorFields.disabled = false; categoryName.disabled = false; }
+                ? "The routine changed elsewhere. Cancel and reopen this editor to load the latest version."
+                : error.message || "Could not save the routine. Please try again.";
+        } finally {
+            saving = false;
+            byId("saveRoutine").disabled = false;
+        }
+    }
+
+    function removeActiveSchedule() {
+        if (categories.length <= 1 || !window.confirm(`Remove the ${activeCategory().label} schedule?`)) return;
+        categories = categories.filter((category) => category.id !== activeId);
+        activeId = categories[0].id;
+        openEditor();
+        formStatus.textContent = "Schedule removal will be saved with the changes below.";
+    }
+
+    function render() {
+        renderView();
+        removeCategory.hidden = !canManage || categories.length <= 1;
+    }
+
+    async function loadRoutine() {
+        status.textContent = "Loading the routine…";
+        edit.hidden = true;
+        addSchedule.hidden = true;
+        try {
+            baseline = normalizeSchedule(await getDoc(reference));
+            categories = clone(baseline);
+            activeId = categories[0]?.id ?? defaultCategories[0].id;
+            render();
+        } catch (error) {
+            console.error("Could not load the routine", error);
+            status.textContent = "Could not load the routine. Reload the page to try again.";
+        }
     }
 
     edit.addEventListener("click", openEditor);
-    add.addEventListener("click", () => {
-        if (editorItems.childElementCount >= itemLimit) return;
-        const row = createEditorRow(); editorItems.append(row); updateRowControls(); row.querySelector("[name=name]").focus();
+    addSchedule.addEventListener("click", addNewSchedule);
+    addSection.addEventListener("click", () => {
+        if (sections.childElementCount >= maxGroups) return;
+        appendSection();
+        sections.lastElementChild.querySelector('[name="groupName"]').focus();
     });
-    cancel.addEventListener("click", () => { form.hidden = true; categories = structuredClone(baseline); render(); edit.hidden = false; });
+    removeCategory.addEventListener("click", removeActiveSchedule);
+    byId("cancelRoutine").addEventListener("click", () => {
+        if (saving) return;
+        categories = clone(baseline);
+        activeId = categories.some((category) => category.id === activeId) ? activeId : categories[0].id;
+        editing = false;
+        form.hidden = true;
+        render();
+    });
     form.addEventListener("submit", saveRoutine);
     void loadRoutine();
 }

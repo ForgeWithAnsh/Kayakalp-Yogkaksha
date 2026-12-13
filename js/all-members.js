@@ -3,6 +3,8 @@ import { getSessionDate, SESSION_TIME_ZONE } from "./date.js";
 import { getUsersByApprovalStatus, updateMemberRole } from "./firebase.js";
 import { checkSession, getManageableRoles } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
+import { renderProfilePhoto } from "./profile-photo.js";
+import { listLocations } from "./locations.js";
 
 const roleNames = {
     admin: "Admin",
@@ -89,11 +91,10 @@ function initializeMembers(user) {
     let saving = false;
 
     function renderProfile(member) {
-        profile.dataset.profileRole = member.role || "member";
+        renderProfilePhoto(document.getElementById("profileAvatar"), memberName(member), member.photoDataUrl);
         const birthDate = dateValue(member.dob);
         const joined = joinedDate(member);
         const values = {
-            profileAvatar: memberName(member).charAt(0).toUpperCase(),
             profileName: memberName(member),
             profileRole: roleNames[member.role],
             profileMemberId: member.memberId,
@@ -121,9 +122,8 @@ function initializeMembers(user) {
 
     function createCard(member) {
         const card = template.content.firstElementChild.cloneNode(true);
-        card.dataset.profileRole = member.role || "member";
         const name = memberName(member);
-        card.querySelector(".member-photo").textContent = name.charAt(0).toUpperCase();
+        renderProfilePhoto(card.querySelector(".member-photo"), name, member.photoDataUrl);
         card.querySelector(".member-name").textContent = name;
         card.querySelector(".member-id").textContent = member.memberId || "No member ID";
         card.addEventListener("click", () => openProfile(member));
@@ -150,8 +150,11 @@ function initializeMembers(user) {
         status.textContent = "Loading members…";
         try {
             members = await getUsersByApprovalStatus("approved");
-            const locations = [...new Set(members.map((member) => member.park).filter(Boolean))];
-            locations.sort(nameOrder.compare);
+            const configured = await listLocations().catch(() => null);
+            const memberLocations = [...new Set(members.map((member) => member.park).filter(Boolean))];
+            const locations = configured ?? memberLocations;
+            const locationOrder = new Map((configured ?? []).map((name, index) => [name, index]));
+            locations.sort((a, b) => (locationOrder.get(a) ?? Infinity) - (locationOrder.get(b) ?? Infinity) || nameOrder.compare(a, b));
             location.append(...locations.map((item) => new Option(item, item)));
             loaded = true;
             renderMembers();
@@ -208,7 +211,8 @@ function initializeMembers(user) {
             roleDialog.close();
             renderMembers();
         } catch {
-            roleStatus.textContent = "Could not change the member’s role. Please try again.";
+            console.error("Could not change member role", error);
+            roleStatus.textContent = error.message || "Could not change the member’s role. Please try again.";
             submit.disabled = false;
         } finally {
             saving = false;

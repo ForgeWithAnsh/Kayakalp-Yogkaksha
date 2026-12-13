@@ -34,3 +34,7 @@ export async function loadAttendanceDay({ date, park }) {
 export function saveAttendanceDay({ date, changes }) {
     return callFunction("saveManualAttendance", { date, changes });
 }
+
+export function refreshAttendanceRoster() {
+    return callFunction("refreshAttendanceRoster", {});
+}
