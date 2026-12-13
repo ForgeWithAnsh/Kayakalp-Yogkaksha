@@ -18,6 +18,16 @@
     font-weight: 500;
 }
 
+.about-hosts-content #hostsList {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+}
+
+.about-hosts-content #hostsList > .host-card {
+    width: 100%;
+    min-width: 0;
+}
+
 .hosts-header .back-button {
     display: grid;
     flex: 0 0 46px;
