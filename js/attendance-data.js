@@ -1,7 +1,6 @@
 import {
     collection,
     doc,
-    getDocs,
     getDocsFromServer,
     query,
     where
@@ -12,20 +11,35 @@ function documents(snapshot) {
     return snapshot.docs.map((document) => ({ ...document.data(), uid: document.id }));
 }
 
+async function loadMembers({ park, role }) {
+    const collectionName = role === "admin" || role === "host" ? "users" : "attendanceRoster";
+    const filters = [where("approvalStatus", "==", "approved")];
+    if (park) filters.push(where("park", "==", park));
+    try {
+        const snapshot = await getDocsFromServer(query(collection(db, collectionName), ...filters));
+        return documents(snapshot);
+    } catch (error) {
+        if (role !== "host" || error.code !== "permission-denied") throw error;
+        const roster = await getDocsFromServer(query(
+            collection(db, "attendanceRoster"),
+            where("approvalStatus", "==", "approved"),
+            where("park", "==", park)
+        ));
+        return documents(roster);
+    }
+}
+
 export async function loadAttendanceDay({ date, park, role }) {
     const locationFilters = park ? [where("park", "==", park)] : [];
     const sessionRef = doc(db, "sessions", date);
     const attendance = query(collection(sessionRef, "attendance"), ...locationFilters);
-    const [roster, records] = await Promise.all([
-        role === "admin"
-            ? getDocs(query(collection(db, "users"), where("approvalStatus", "==", "approved")))
-                .then((snapshot) => ({ members: documents(snapshot) }))
-            : callFunction("getAttendanceMembers", {}),
+    const [members, records] = await Promise.all([
+        loadMembers({ park, role }),
         getDocsFromServer(attendance)
     ]);
 
     return {
-        members: roster.members ?? [],
+        members,
         records: documents(records)
     };
 }

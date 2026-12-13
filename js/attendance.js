@@ -8,6 +8,7 @@ import { getSessionDate } from "./date.js";
 import { checkSession } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
 import { listLocations } from "./locations.js";
+import { renderProfilePhoto } from "./profile-photo.js";
 
 const pageSize = 35;
 const byId = (id) => document.getElementById(id);
@@ -194,8 +195,10 @@ function openAttendance(user) {
     function buildRow({ member, record, editable }) {
         const card = document.createElement("li");
         card.className = "attendance-member-card";
-        const initials = member.fullName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("");
-        const avatar = appendText(card, "span", initials.toUpperCase(), "attendance-avatar");
+        const avatar = document.createElement("span");
+        avatar.className = "attendance-avatar";
+        renderProfilePhoto(avatar, member.fullName, member.photoDataUrl);
+        card.append(avatar);
         avatar.setAttribute("aria-hidden", "true");
 
         const info = card.appendChild(document.createElement("div"));
@@ -231,7 +234,7 @@ function openAttendance(user) {
         empty.hidden = !loaded || filtered.length > 0;
         empty.textContent = locationRows.length
             ? "No members match your filters."
-            : "No attendance roster or records were found for this date and location.";
+            : "No approved members are assigned to this location.";
         pagination.hidden = pageCount <= 1;
         previous.disabled = page === 0;
         next.disabled = page >= pageCount - 1;
