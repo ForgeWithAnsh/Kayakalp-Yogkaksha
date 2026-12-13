@@ -27,9 +27,38 @@
             <div>
                 <p class="wellness-eyebrow">Daily practice</p>
                 <h1>Wellness Log</h1>
-                <p>Record your practice, weight, and running progress.</p>
+                <p>Record the measures selected for today’s wellness session.</p>
             </div>
+            <button id="manageWellnessSession" class="wellness-primary" type="button" hidden>Start today’s session</button>
         </header>
+
+        <section id="wellnessSessionStatus" class="wellness-panel wellness-session-status" role="status" hidden>
+            <div>
+                <p class="wellness-eyebrow" id="sessionDateLabel"></p>
+                <h2 id="sessionTitle">Today’s wellness session</h2>
+                <p id="sessionFieldsSummary"></p>
+            </div>
+            <span id="sessionStateBadge" class="wellness-session-badge"></span>
+        </section>
+
+        <dialog id="wellnessSessionDialog" class="wellness-session-dialog" aria-labelledby="wellnessSessionDialogTitle">
+            <form id="wellnessSessionForm">
+                <h2 id="wellnessSessionDialogTitle">Start today’s wellness session</h2>
+                <p>Select the fields members should submit. Members can submit once while the session is open.</p>
+                <fieldset class="wellness-session-options">
+                    <legend>Session fields</legend>
+                    <label><input type="checkbox" name="sessionField" value="running"> Running</label>
+                    <label><input type="checkbox" name="sessionField" value="suryaNamaskar"> Surya Namaskar</label>
+                    <label><input type="checkbox" name="sessionField" value="weight"> Weight</label>
+                </fieldset>
+                <p id="wellnessSessionStatusMessage" class="wellness-status" role="status"></p>
+                <div class="wellness-actions">
+                    <button id="cancelWellnessSession" class="wellness-secondary" type="button">Cancel</button>
+                    <button id="closeWellnessSession" class="wellness-secondary" type="button" hidden>Close session</button>
+                    <button class="wellness-primary" type="submit">Start session</button>
+                </div>
+            </form>
+        </dialog>
 
         <section id="wellnessAccessMessage" class="wellness-panel" role="status" hidden>
             <p id="wellnessAccessText"></p>
@@ -40,7 +69,7 @@
             <div class="wellness-panel-heading">
                 <div>
                     <h2 id="wellnessFormTitle">Your daily entry</h2>
-                    <p>Fill in any measurements you have for this date.</p>
+                    <p id="wellnessFormDescription">Submit your measures for today’s session.</p>
                 </div>
                 <label id="wellnessMemberField" class="wellness-field" hidden>
                     Member
@@ -49,11 +78,8 @@
             </div>
 
             <form id="wellnessForm">
+                <input id="wellnessDate" type="hidden">
                 <div class="wellness-form-grid">
-                    <label class="wellness-field" for="wellnessDate">
-                        Date
-                        <input id="wellnessDate" name="date" type="date" required>
-                    </label>
                     <label class="wellness-field" for="suryaCount">
                         Surya Namaskar count
                         <input id="suryaCount" name="suryaNamaskarCount" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="Optional">
@@ -91,19 +117,68 @@
         <section id="wellnessHistoryPanel" class="wellness-panel" hidden aria-labelledby="wellnessHistoryTitle">
             <div class="wellness-panel-heading">
                 <div>
-                    <h2 id="wellnessHistoryTitle">Recent entries</h2>
+                    <h2 id="wellnessHistoryTitle">Previous logs</h2>
                     <p id="wellnessHistoryDescription">Your latest wellness records.</p>
                 </div>
-                <button id="newWellnessEntry" class="wellness-secondary" type="button">New entry</button>
             </div>
             <p id="wellnessHistoryStatus" class="wellness-status" role="status"></p>
             <ul id="wellnessHistory" class="wellness-history"></ul>
+        </section>
+
+        <section id="wellnessStaffHistory" class="wellness-panel" hidden aria-labelledby="staffHistoryTitle">
+            <div class="wellness-panel-heading">
+                <div>
+                    <h2 id="staffHistoryTitle">Previous logs</h2>
+                    <p>Review submitted entries by date or by member name or ID.</p>
+                </div>
+            </div>
+            <div class="wellness-history-tabs" role="group" aria-label="Search previous wellness logs">
+                <button id="searchByDate" class="wellness-secondary" type="button" aria-pressed="true">Search by date</button>
+                <button id="searchByMember" class="wellness-secondary" type="button" aria-pressed="false">Search by name or ID</button>
+            </div>
+            <div id="wellnessDateSearch">
+                <p id="wellnessDatesStatus" class="wellness-status" role="status"></p>
+                <ul id="wellnessSessionDates" class="wellness-history"></ul>
+                <div id="wellnessDateResults" hidden>
+                    <h3 id="wellnessDateResultsTitle"></h3>
+                    <p id="wellnessDateResultsStatus" class="wellness-status" role="status"></p>
+                    <ul id="wellnessDateEntries" class="wellness-history"></ul>
+                </div>
+            </div>
+            <div id="wellnessMemberSearch" hidden>
+                <div class="wellness-search-tools">
+                    <label class="wellness-field" for="wellnessMemberSearchInput">Search by name or member ID
+                        <input id="wellnessMemberSearchInput" type="search" autocomplete="off" placeholder="Name or member ID">
+                    </label>
+                    <label class="wellness-field" for="wellnessMemberSort">Sort members
+                        <select id="wellnessMemberSort">
+                            <option value="name">Name A–Z</option>
+                            <option value="name-desc">Name Z–A</option>
+                            <option value="id">Member ID</option>
+                        </select>
+                    </label>
+                </div>
+                <p id="wellnessMembersStatus" class="wellness-status" role="status"></p>
+                <ul id="wellnessMembersList" class="wellness-history"></ul>
+            </div>
         </section>
     </main>
 
     <dialog id="wellnessScreenshotDialog" class="wellness-screenshot-dialog" aria-label="Running app screenshot">
         <button id="closeWellnessScreenshot" type="button" class="wellness-secondary">Close</button>
         <img id="wellnessScreenshotDialogImage" alt="Saved running app screenshot">
+    </dialog>
+
+    <dialog id="wellnessMemberHistoryDialog" class="wellness-history-dialog" aria-labelledby="wellnessMemberHistoryTitle">
+        <div class="wellness-panel-heading">
+            <div>
+                <h2 id="wellnessMemberHistoryTitle">Member history</h2>
+                <p id="wellnessMemberHistoryDescription"></p>
+            </div>
+            <button id="closeWellnessMemberHistory" class="wellness-secondary" type="button">Close</button>
+        </div>
+        <ul id="wellnessMemberHistoryList" class="wellness-history"></ul>
+        <p id="wellnessMemberHistoryStatus" class="wellness-status" role="status"></p>
     </dialog>
 
     <script type="module" src="../js/wellness.js"></script>
