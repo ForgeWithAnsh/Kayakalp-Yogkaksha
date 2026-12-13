@@ -14,7 +14,7 @@
 </head>
 <body data-access="approved">
     <section class="access-status" aria-label="Account access">
-        <p role="status">Checking your account…</p>
+        <p role="status">Loading your account…</p>
         <div class="access-status__actions" hidden>
             <button type="button" data-retry>Try again</button>
             <button type="button" data-sign-out>Sign out</button>
@@ -60,6 +60,7 @@
             <a id="allMembersButton" href="pages/all-members.html" hidden>All Members</a>
             <a href="pages/routine.html">Daily Routine</a>
             <a href="pages/yoga-abhyas.html">Yoga Abhyas</a>
+            <a href="pages/wellness.html">Wellness Log</a>
             <a href="pages/settings.html">Settings</a>
             <a href="pages/report-bug.html">Report an Issue</a>
             <a href="pages/about-developer.html">About the Developer</a>
@@ -74,9 +75,11 @@
                 <div class="home-greeting-links">
                     <a class="home-primary-link" id="homeProgressLink" href="#progress" hidden>My Progress <span aria-hidden="true">↓</span></a>
                     <a class="home-routine-link" href="pages/routine.html">Daily Routine <span aria-hidden="true">↗</span></a>
+                    <a class="home-routine-link" href="pages/wellness.html">Wellness Log <span aria-hidden="true">↗</span></a>
+                    <button id="editGreetingButton" class="greeting-edit-button" type="button" hidden>Edit greeting</button>
                 </div>
             </div>
-            <div class="home-greeting-image" aria-hidden="true"></div>
+            <img id="homeGreetingImage" class="home-greeting-image" alt="" hidden>
         </section>
 
         <a id="homeAttendanceCard" class="home-attendance-card" href="pages/attendance.html" hidden>
@@ -159,6 +162,43 @@
             </div>
         </section>
     </main>
+
+    <dialog id="greetingEditor" class="greeting-editor" aria-labelledby="greetingEditorTitle">
+        <form id="greetingForm">
+            <h2 id="greetingEditorTitle">Edit homepage greeting</h2>
+            <label for="greetingMode">Display</label>
+            <select id="greetingMode" name="mode">
+                <option value="text">Custom text</option>
+                <option value="image">Image</option>
+            </select>
+            <div id="greetingTextOptions" class="greeting-editor-options">
+                <label for="greetingText">Greeting text</label>
+                <textarea id="greetingText" name="text" rows="3" maxlength="240" placeholder="Write a message for everyone"></textarea>
+                <label for="greetingFont">Font</label>
+                <select id="greetingFont" name="fontFamily">
+                    <option value="serif">Classic</option>
+                    <option value="sans">Simple</option>
+                    <option value="rounded">Rounded</option>
+                </select>
+                <label for="greetingColor">Text color</label>
+                <input id="greetingColor" name="color" type="color" value="#143b2a">
+                <label for="greetingSize">Text size <output id="greetingSizeOutput" for="greetingSize">40 px</output></label>
+                <input id="greetingSize" name="fontSize" type="range" min="22" max="64" step="1" value="40">
+                <p id="greetingLivePreview" class="greeting-live-preview">Your greeting will appear here</p>
+            </div>
+            <div id="greetingImageOptions" class="greeting-editor-options" hidden>
+                <label for="greetingImageFile">Choose an image</label>
+                <input id="greetingImageFile" type="file" accept="image/jpeg,image/png,image/webp">
+                <img id="greetingImagePreview" class="greeting-image-preview" alt="Selected greeting preview" hidden>
+                <p>Images are compressed before saving.</p>
+            </div>
+            <p id="greetingEditorStatus" role="status"></p>
+            <div class="greeting-editor-actions">
+                <button id="cancelGreetingButton" type="button">Cancel</button>
+                <button id="saveGreetingButton" type="submit">Save greeting</button>
+            </div>
+        </form>
+    </dialog>
 
     <script type="module" src="js/script.js"></script>
 </body>
