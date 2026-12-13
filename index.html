@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f5f6ef">
-    <title>Kayakalp Yogkaksha</title>
+    <title>Patanjali Kayakalp Yogkaksha</title>
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/access.css">
     <link rel="stylesheet" href="css/theme.css">
@@ -23,10 +23,11 @@
 
     <header class="home-header">
         <div class="home-header-inner">
-            <a class="site-brand" href="index.html">
-                <span class="site-mark" aria-hidden="true">ॐ</span>
-                <span>Kayakalp <span>Yogkaksha</span></span>
-            </a>
+            <div class="site-brand">
+                <button class="site-mark" id="brandPhotoButton" type="button" aria-label="Organization logo" disabled>ॐ</button>
+                <input id="brandPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+                <span>Patanjali Kayakalp Yogkaksha</span>
+            </div>
 
             <div class="home-header-actions">
                 <button class="home-icon-button notification-btn" id="announcementButton" type="button" aria-label="Announcements">
@@ -69,7 +70,7 @@
         <section class="home-greeting" aria-labelledby="cardTitle">
             <div class="home-greeting-copy">
                 <time class="home-date" id="homeDate"></time>
-                <h1 id="cardTitle">Welcome to Kayakalp Yogkaksha</h1>
+                <h1 id="cardTitle">Welcome to Patanjali Kayakalp Yogkaksha</h1>
                 <div class="home-greeting-links">
                     <a class="home-primary-link" id="homeProgressLink" href="#progress" hidden>My Progress <span aria-hidden="true">↓</span></a>
                     <a class="home-routine-link" href="pages/routine.html">Daily Routine <span aria-hidden="true">↗</span></a>
@@ -95,7 +96,7 @@
                 <section class="home-dashboard-card" aria-labelledby="dashboardMembersTitle">
                     <h3 id="dashboardMembersTitle">Members</h3>
                     <a class="dashboard-link" id="allMembersCard" href="pages/all-members.html">
-                        <span>Approved members</span><strong id="allMemberCount">—</strong>
+                        <span>All members</span><strong id="allMemberCount">—</strong>
                     </a>
                     <a class="dashboard-link" id="pendingRequestsCard" href="pages/member-requests.html" hidden>
                         <span>Pending requests</span><strong id="pendingRequestCount">—</strong>
