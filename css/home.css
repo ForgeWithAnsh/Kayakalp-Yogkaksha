@@ -28,6 +28,25 @@
     font: 700 clamp(1rem, 2vw, 1.35rem)/1.08 var(--yoga-serif);
 }
 
+.site-mark {
+    display: grid;
+    flex: 0 0 42px;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 50%;
+    background: var(--yoga-control-fill, #e8eadb);
+    color: var(--yoga-green, #426b48);
+    font: 600 1.35rem system-ui, sans-serif;
+}
+
+.site-mark:disabled { cursor: default; }
+.site-mark:not(:disabled) { cursor: pointer; }
+.site-mark img { width: 100%; height: 100%; object-fit: cover; }
+
 .site-brand > span > span {
     display: block;
     margin-top: 3px;
@@ -35,7 +54,6 @@
     letter-spacing: .08em;
 }
 
-.site-mark,
 .attendance-shortcut-icon {
     display: grid;
     flex: 0 0 auto;

@@ -292,6 +292,31 @@
     gap: 8px;
 }
 
+.location-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.permission-matrix {
+    display: grid;
+    overflow-x: auto;
+    margin-block: 14px;
+    border: 1px solid #e6d3af;
+    border-radius: 12px;
+}
+
+.permission-row {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) repeat(4, minmax(74px, .35fr));
+    align-items: center;
+    gap: 8px;
+    min-width: 560px;
+    padding: 11px 12px;
+    border-bottom: 1px solid #f0e3cc;
+}
+
+.permission-row:last-child { border-bottom: 0; }
+.permission-heading { background: #f7f2e7; }
+.permission-heading strong:not(:first-child), .permission-cell { text-align: center; }
+.permission-cell input { width: 19px; height: 19px; accent-color: #55795a; }
+
 .settings-locations button {
     min-height: 44px;
     padding: 6px 12px;

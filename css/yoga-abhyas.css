@@ -1,81 +1,53 @@
 .yoga-content {
     position: relative;
-    width: min(100%, 700px);
+    width: min(100%, 760px);
     margin: auto;
     padding: 24px 22px 42px;
-    color: #5b4636;
+    color: #51483c;
 }
 
-.yoga-header {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    margin-bottom: 24px;
-}
-
+.yoga-header { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
 .yoga-header .back-button {
-    display: grid;
-    flex: 0 0 46px;
-    place-items: center;
-    min-height: 46px;
-    border-radius: 50%;
-    background: #fffdf8;
-    color: #6a4a32;
-    font-size: 1.4rem;
-    text-decoration: none;
+    display: grid; flex: 0 0 46px; place-items: center; min-height: 46px; border-radius: 50%;
+    background: #fffdf8; color: #55795a; font-size: 1.4rem; text-decoration: none;
     box-shadow: 0 4px 12px rgb(0 0 0 / 8%);
 }
-
-.yoga-header h1 {
-    font-size: clamp(1.45rem, 4vw, 1.7rem);
-    font-weight: 500;
-}
-
+.yoga-header h1 { font-size: clamp(1.45rem, 4vw, 1.7rem); font-weight: 600; }
+.yoga-instruction, .video-status { margin-block: 8px 14px; color: #675f54; font-size: .96rem; line-height: 1.55; }
+.yoga-library { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
 .asana {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding-block: 16px;
-    border-bottom: 1px solid #dcc9ab;
+    display: grid; align-content: center; gap: 8px; min-height: 86px; padding: 15px;
+    border: 1px solid #d9dfd0; border-radius: 17px; background: #fffdf8;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 5%); transition: opacity .15s ease, transform .15s ease;
 }
-
-.asana h2 {
-    color: #4d392a;
-    font-size: 1.15rem;
-    font-weight: 600;
+.asana-unavailable { opacity: .56; background: #f1f0ea; }
+.asana-name { width: fit-content; padding: 0; border: 0; background: none; color: #354e38; font: 650 1.08rem system-ui, sans-serif; text-align: left; cursor: pointer; }
+.asana-empty { margin: 0; color: #625d54; font-size: .88rem; }
+.asana-actions, .yoga-actions-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.asana-actions[hidden], .asana-empty[hidden] { display: none; }
+.yoga-action {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 8px 13px;
+    border: 1px solid #adc0a7; border-radius: 11px; background: #f5f8f1; color: #35583a;
+    font: 600 .92rem system-ui, sans-serif; text-decoration: none; cursor: pointer;
 }
-
-.asana p,
-.video-status {
-    color: #675545;
-    font-size: .95rem;
-    line-height: 1.55;
+.yoga-action:disabled { opacity: .55; cursor: wait; }
+.asana-dialog {
+    position: fixed; inset: 0; width: min(calc(100% - 28px), 760px); max-width: none; max-height: calc(100% - 28px);
+    margin: auto; padding: 22px; border: 0; border-radius: 20px; background: #fffdf8; color: #3e493b;
+    box-shadow: 0 18px 60px rgb(0 0 0 / 24%);
 }
-
-.asana p {
-    margin-top: 5px;
-}
-
-.video-status {
-    margin-bottom: 12px;
-}
-
-.video-button {
-    display: inline-grid;
-    place-items: center;
-    min-height: 44px;
-    padding: 7px 12px;
-    border: 1px solid #b99976;
-    border-radius: 12px;
-    background: #fffdf8;
-    color: #8f2424;
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.yoga-content :focus-visible {
-    outline: 2px solid #9b2020;
-    outline-offset: 3px;
-}
+.asana-dialog::backdrop { background: rgb(0 0 0 / 48%); }
+.asana-dialog form[method="dialog"] { display: flex; justify-content: flex-end; }
+.asana-dialog-close { width: 42px; height: 42px; border: 0; border-radius: 50%; background: #edf1e8; font-size: 1.5rem; cursor: pointer; }
+.asana-dialog h2 { margin: 0 0 14px; }
+.asana-dialog video { display: block; width: 100%; max-height: 65vh; border-radius: 12px; background: #171717; }
+.asana-dialog > .yoga-action { margin-top: 12px; }
+.asana-editor { width: min(calc(100% - 28px), 620px); }
+.asana-editor-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #e6e9df; }
+.asana-editor-row > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.asana-editor-row button { min-height: 38px; padding: 6px 9px; border: 1px solid #d0d9ca; border-radius: 9px; background: #fff; color: #425a42; cursor: pointer; }
+.asana-editor-row button:disabled { opacity: .5; }
+.asana-add-field { display: grid; gap: 6px; margin-top: 16px; font-weight: 600; }
+.asana-add-field input { min-height: 42px; padding: 8px 10px; border: 1px solid #c8cfbf; border-radius: 10px; font: inherit; }
+.yoga-content :focus-visible, .asana-dialog :focus-visible { outline: 2px solid #55795a; outline-offset: 3px; }
+@media (max-width: 420px) { .yoga-content { padding-inline: 15px; } .asana-dialog { padding: 17px; } }
