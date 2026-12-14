@@ -14,7 +14,7 @@ import { getMonthlyClassStats, getRecordedAttendanceCounts } from "./app-data.js
 import { initializeProgress } from "./progress.js";
 import { announcementViewerKey, subscribeToAnnouncementReads, subscribeToAnnouncements } from "./announcement-data.js";
 import { getUnreadPriority } from "./announcement-options.js";
-import { doc, getDoc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { collection, doc, getDoc, onSnapshot, query, setDoc, where } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { roleHasPermission } from "./role-permissions.js";
 
 const byId = (id) => document.getElementById(id);
@@ -26,14 +26,20 @@ const wellnessFieldLabels = { running: "Running", suryaNamaskar: "Surya Namaskar
 
 function watchHomeWellnessSession() {
     const card = byId("homeWellnessSession");
-    const reference = doc(db, "wellnessSessions", getSessionDate());
+    const reference = query(collection(db, "wellnessSessions"), where("date", "==", getSessionDate()));
     return onSnapshot(reference, (snapshot) => {
-        const session = snapshot.data();
-        if (!snapshot.exists() || session?.status !== "open" || !Array.isArray(session.fields) || !session.fields.length) {
+        const sessions = snapshot.docs.map((item) => item.data())
+            .filter((session) => session.status === "open" && Array.isArray(session.fields) && session.fields.length);
+        if (!sessions.length) {
             card.hidden = true;
             return;
         }
-        byId("homeWellnessSessionFields").textContent = `Today’s check-in includes ${session.fields.map((field) => wellnessFieldLabels[field]).filter(Boolean).join(", ")}.`;
+        const fieldSets = sessions.map((session) => session.fields.map((field) => wellnessFieldLabels[field]).filter(Boolean).join(", "));
+        const distinctFieldSets = [...new Set(fieldSets)];
+        byId("homeWellnessSessionFields").textContent = sessions.length > 1
+            ? `${sessions.length} check-in sessions are open today.`
+            : `Today’s check-in includes ${distinctFieldSets[0]}.`;
+        card.querySelector(".home-wellness-session-action").firstChild.textContent = sessions.length > 1 ? "Choose a session " : "Add your entry ";
         card.hidden = false;
     }, (error) => {
         console.warn("Could not load today’s wellness session", error);
@@ -207,6 +213,7 @@ async function initializeHome() {
     byId("homeAttendanceCard").hidden = !canMarkAttendance;
     byId("allMembersButton").hidden = !canManageMembers;
     byId("allMembersCard").hidden = !canManageMembers;
+    byId("reportIssueLink").textContent = user.role === "admin" ? "Check for issues" : "Report an Issue";
     document.querySelector(".home-account-name").textContent = user.fullName || "My profile";
     byId("profileCard").dataset.profileRole = user.role || "member";
     byId("homeProgressLink").hidden = user.role === "visitor";

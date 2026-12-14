@@ -1,5 +1,5 @@
 import {
-    collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch
+    addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { db } from "./firebase.js";
 import { getSessionDate } from "./date.js";
@@ -13,10 +13,10 @@ const maxScreenshotLength = 280000;
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const sessionDate = getSessionDate();
 
-function entryRef(uid, date) { return doc(db, "wellnessLogs", uid, "days", date); }
-function evidenceRef(uid, date) { return doc(db, "wellnessLogs", uid, "days", date, "evidence", "running"); }
-function sessionRef(date) { return doc(db, "wellnessSessions", date); }
-function memberAccessRef(date, uid) { return doc(db, "wellnessSessions", date, "memberEditAccess", uid); }
+function entryRef(uid, sessionId) { return doc(db, "wellnessLogs", uid, "days", sessionId); }
+function evidenceRef(uid, sessionId) { return doc(db, "wellnessLogs", uid, "days", sessionId, "evidence", "running"); }
+function sessionRef(sessionId) { return doc(db, "wellnessSessions", sessionId); }
+function memberAccessRef(sessionId, uid) { return doc(db, "wellnessSessions", sessionId, "memberEditAccess", uid); }
 function dateLabel(date) { return dateFormat.format(new Date(`${date}T00:00:00+05:30`)); }
 function selectedFields(session) { return Array.isArray(session?.fields) ? session.fields.filter((field) => field in fieldNames) : []; }
 function recordSummary(entry) {
@@ -69,16 +69,18 @@ async function initializeWellness(user) {
     const formStatus = byId("wellnessFormStatus");
     const historyStatus = byId("wellnessHistoryStatus");
     const historyList = byId("wellnessHistory");
+    const historyToggle = byId("togglePersonalHistory");
+    const personalHistoryContent = byId("personalHistoryContent");
     const saveButton = byId("saveWellnessEntry");
     const cancelButton = byId("cancelWellnessEdit");
     const manageSessionButton = byId("manageWellnessSession");
     const sessionDialog = byId("wellnessSessionDialog");
     const sessionForm = byId("wellnessSessionForm");
     const sessionStatusMessage = byId("wellnessSessionStatusMessage");
-    const closeSessionButton = byId("closeWellnessSession");
     const dateStatus = byId("wellnessDatesStatus");
     const sessionDates = byId("wellnessSessionDates");
     const dateEntries = byId("wellnessDateEntries");
+    const todaySessionsList = byId("todaySessionsList");
     const memberList = byId("wellnessMembersList");
     const memberSearch = byId("wellnessMemberSearchInput");
     const memberSort = byId("wellnessMemberSort");
@@ -87,6 +89,7 @@ async function initializeWellness(user) {
     const today = sessionDate;
 
     let session = null;
+    let todaySessions = [];
     let targetUid = user.uid;
     let targetMember = user;
     let roster = [];
@@ -97,11 +100,13 @@ async function initializeWellness(user) {
     let saving = false;
     let loading = false;
     let selectedDate = today;
+    let selectedSessionId = null;
     let dirty = false;
     let editAccessOpen = false;
     let memberLogs = new Map();
+    const sessionLabelsById = new Map();
     let dateEntriesByDate = new Map();
-    let activeSearchMode = "date";
+    let activeSearchMode = "";
     let stopSubmissionListeners = [];
     let stopTargetEditListener = null;
     let stopSessionListener = null;
@@ -112,7 +117,7 @@ async function initializeWellness(user) {
         return;
     }
 
-    editor.hidden = false;
+    editor.hidden = true;
     historyPanel.hidden = false;
     staffPanel.hidden = !canManage;
     memberField.hidden = !canManage;
@@ -123,13 +128,44 @@ async function initializeWellness(user) {
         return (await getDoc(sessionRef(date))).data() ?? null;
     }
 
-    async function canEditDate(date, uid = targetUid, park = rosterByUid.get(uid)?.park || (uid === user.uid ? user.park : "")) {
+    async function getSessionsForDate(date) {
+        const snapshot = await getDocs(query(collection(db, "wellnessSessions"), where("date", "==", date)));
+        return snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+            .sort((first, second) => {
+                const firstTime = first.createdAt?.toMillis?.() ?? 0;
+                const secondTime = second.createdAt?.toMillis?.() ?? 0;
+                return firstTime - secondTime || first.id.localeCompare(second.id);
+            });
+    }
+
+    function sessionLetter(index) {
+        let value = index + 1;
+        let label = "";
+        while (value > 0) {
+            value -= 1;
+            label = String.fromCharCode(65 + (value % 26)) + label;
+            value = Math.floor(value / 26);
+        }
+        return label;
+    }
+
+    function sessionTitle(item, siblings) {
+        return siblings.length > 1 ? `Session (${sessionLetter(siblings.indexOf(item))})` : "Session";
+    }
+
+    function cacheSessionLabels(sessions) {
+        sessions.forEach((item) => sessionLabelsById.set(item.id, sessions.length > 1
+            ? sessionTitle(item, sessions)
+            : ""));
+    }
+
+    async function canEditDate(date, uid = targetUid, park = rosterByUid.get(uid)?.park || (uid === user.uid ? user.park : ""), sessionId = selectedSessionId || date) {
         if (!date) return false;
-        const daySession = await getSession(date);
+        const daySession = await getSession(sessionId);
         if (!daySession) return false;
         if (!isAdmin && !canManage && uid !== user.uid) return false;
         if (!isAdmin && (date !== today || !park || park !== user.park)) return false;
-        const access = (await getDoc(memberAccessRef(date, uid))).data();
+        const access = (await getDoc(memberAccessRef(sessionId, uid))).data();
         return access?.editOpen === true && access?.uid === uid && access?.park === park;
     }
 
@@ -188,8 +224,11 @@ async function initializeWellness(user) {
     }
 
     async function updateEditorPermissions() {
-        const isOwnNewSubmission = targetUid === user.uid && !loadedEntry && session?.status === "open" && selectedDate === today;
-        editAccessOpen = await canEditDate(selectedDate, targetUid, targetMember.park || user.park);
+        const hasOpenTodaySession = session?.status === "open" && selectedDate === today && selectedFields(session).length > 0;
+        const isOwnNewSubmission = canSubmit && targetUid === user.uid && !loadedEntry && hasOpenTodaySession;
+        editAccessOpen = await canEditDate(selectedDate, targetUid, targetMember.park || user.park, selectedSessionId);
+        form.hidden = !isOwnNewSubmission && !loadedEntry && !editAccessOpen;
+        editor.hidden = form.hidden;
         const editable = isOwnNewSubmission || (Boolean(loadedEntry) && editAccessOpen)
             || (targetUid !== user.uid && canManage && editAccessOpen);
         for (const id of ["suryaCount", "weightKg", "runningMinutes", "runningDistance", "runningScreenshot"]) {
@@ -198,8 +237,8 @@ async function initializeWellness(user) {
         saveButton.hidden = !editable;
         saveButton.disabled = loading || saving || !editable;
         cancelButton.hidden = true;
-        byId("wellnessFormTitle").textContent = targetUid === user.uid ? "Your daily entry" : `${memberDisplayName(targetMember)}’s daily entry`;
-        const sessionOpen = session?.status === "open" && selectedDate === today;
+        byId("wellnessFormTitle").textContent = targetUid === user.uid ? "Today’s info" : `${memberDisplayName(targetMember)}’s info`;
+        const sessionOpen = hasOpenTodaySession;
         if (editable) {
             byId("wellnessFormDescription").textContent = `${dateLabel(selectedDate)} · ${targetMember.park || user.park || "Wellness session"}`;
             formStatus.textContent = loadedEntry ? "Editing is open for this date." : "Submit once for this session.";
@@ -212,19 +251,20 @@ async function initializeWellness(user) {
                 ? "Your entry is ready to submit."
                 : "This member has not submitted an entry yet.";
         } else {
-            byId("wellnessFormDescription").textContent = dateLabel(selectedDate);
+            byId("wellnessFormDescription").textContent = selectedDate === today ? "No session today" : dateLabel(selectedDate);
             formStatus.textContent = "No wellness session is open for this date.";
         }
     }
 
-    async function loadEntry(uid = user.uid, date = today) {
+    async function loadEntry(uid = user.uid, date = today, sessionId = selectedSessionId || date) {
         loading = true;
         targetUid = uid;
         targetMember = rosterByUid.get(uid) || (uid === user.uid ? user : { uid, fullName: "Member" });
         selectedDate = date;
+        selectedSessionId = sessionId;
         stopTargetEditListener?.();
-        stopTargetEditListener = onSnapshot(memberAccessRef(date, uid), () => {
-            if (targetUid === uid && selectedDate === date) void updateEditorPermissions();
+        stopTargetEditListener = onSnapshot(memberAccessRef(sessionId, uid), () => {
+            if (targetUid === uid && selectedDate === date && selectedSessionId === sessionId) void updateEditorPermissions();
         });
         byId("wellnessDate").value = date;
         byId("wellnessMember").value = uid;
@@ -234,7 +274,7 @@ async function initializeWellness(user) {
         byId("wellnessFormTitle").textContent = "Loading entry…";
         try {
             const [sessionData, entrySnapshot] = await Promise.all([
-                getSession(date), getDoc(entryRef(uid, date))
+                getSession(sessionId), getDoc(entryRef(uid, sessionId))
             ]);
             session = sessionData;
             loadedEntry = entrySnapshot.data() ?? null;
@@ -275,10 +315,11 @@ async function initializeWellness(user) {
         try {
             const snapshot = await getDocs(query(collection(db, "wellnessLogs", targetUid, "days"), orderBy("date", "desc")));
             const entries = snapshot.docs.map((item) => item.data());
+            const dates = [...new Set(entries.map((entry) => entry.date))];
+            const sessionGroups = await Promise.all(dates.map((date) => getSessionsForDate(date)));
+            sessionGroups.forEach(cacheSessionLabels);
             historyStatus.textContent = entries.length ? "" : "No previous logs have been submitted.";
-            byId("wellnessHistoryDescription").textContent = canManage
-                ? `Previous logs for ${memberDisplayName(targetMember)}.`
-                : "Your submitted wellness logs.";
+            byId("wellnessHistoryDescription").textContent = "Your submitted wellness records.";
             historyList.replaceChildren(...entries.map((entry) => createHistoryRow(entry, false)));
         } catch (error) {
             console.error("Could not load wellness history", error);
@@ -292,7 +333,8 @@ async function initializeWellness(user) {
         const details = document.createElement("div");
         const date = document.createElement("time");
         date.dateTime = entry.date;
-        date.textContent = dateLabel(entry.date);
+        const label = sessionLabelsById.get(entry.sessionId || entry.date);
+        date.textContent = `${dateLabel(entry.date)}${label ? ` · ${label}` : ""}`;
         const summary = document.createElement("p");
         summary.textContent = recordSummary(entry);
         details.append(date, summary);
@@ -321,7 +363,7 @@ async function initializeWellness(user) {
             screenshot.type = "button";
             screenshot.className = "wellness-secondary";
             screenshot.textContent = "Screenshot";
-            screenshot.addEventListener("click", () => void showScreenshot(member?.uid || targetUid, entry.date));
+            screenshot.addEventListener("click", () => void showScreenshot(member?.uid || targetUid, entry.sessionId || entry.date));
             actions.append(screenshot);
         }
         if (member && includeMember) {
@@ -338,8 +380,9 @@ async function initializeWellness(user) {
             edit.className = "wellness-secondary";
             const selectedMember = member || targetMember;
             edit.textContent = "Check edit access…";
-            edit.addEventListener("click", () => void toggleMemberEditing(selectedMember, entry.date));
-            void canEditDate(entry.date, selectedMember.uid, selectedMember.park || "").then((open) => {
+            const sessionId = entry.sessionId || entry.date;
+            edit.addEventListener("click", () => void toggleMemberEditing(selectedMember, entry.date, sessionId));
+            void canEditDate(entry.date, selectedMember.uid, selectedMember.park || "", sessionId).then((open) => {
                 edit.textContent = open ? "Lock this entry" : "Allow edit";
                 edit.disabled = !isAdmin && entry.date !== today;
                 if (edit.disabled) edit.title = "Hosts can reopen entries for today only.";
@@ -349,7 +392,7 @@ async function initializeWellness(user) {
             openEntry.className = "wellness-secondary";
             openEntry.textContent = "View entry";
             openEntry.addEventListener("click", () => {
-                void loadEntry(selectedMember.uid, entry.date).then(() => editor.scrollIntoView({ behavior: "smooth", block: "start" }));
+                void loadEntry(selectedMember.uid, entry.date, sessionId).then(() => editor.scrollIntoView({ behavior: "smooth", block: "start" }));
             });
             actions.append(openEntry, edit);
         }
@@ -357,9 +400,9 @@ async function initializeWellness(user) {
         return row;
     }
 
-    async function showScreenshot(uid, date) {
+    async function showScreenshot(uid, sessionId) {
         try {
-            const snapshot = await getDoc(evidenceRef(uid, date));
+            const snapshot = await getDoc(evidenceRef(uid, sessionId));
             const image = snapshot.data()?.screenshotDataUrl;
             if (typeof image !== "string") throw new Error("Screenshot unavailable.");
             byId("wellnessScreenshotDialogImage").src = image;
@@ -370,17 +413,76 @@ async function initializeWellness(user) {
         }
     }
 
-    async function loadTodaySession() {
-        session = await getSession(today);
-        const open = session?.status === "open" && selectedFields(session).length > 0;
-        byId("wellnessSessionStatus").hidden = !open;
-        if (open) {
-            byId("sessionDateLabel").textContent = dateLabel(today);
-            byId("sessionTitle").textContent = "Today’s wellness session";
-            setSelectedFields(selectedFields(session));
-            byId("sessionStateBadge").textContent = "Open";
+    function renderSessionEntries(date, item, container, siblings) {
+        const matching = roster.flatMap((member) => (memberLogs.get(member.uid) || [])
+            .filter((entry) => entry.date === date && (entry.sessionId || entry.date) === item.id)
+            .map((entry) => ({ member, entry })));
+        const list = document.createElement("ul");
+        list.className = "wellness-history";
+        list.replaceChildren(...matching.map(({ member, entry }) => createHistoryRow(entry, true, member)));
+        if (!matching.length) {
+            const empty = document.createElement("p");
+            empty.className = "wellness-status";
+            empty.textContent = "No entries submitted for this session yet.";
+            container.append(empty);
         }
-        if (isAdmin) manageSessionButton.textContent = open ? "Edit today’s session" : "Start today’s session";
+        container.append(list);
+    }
+
+    function renderTodaySessions() {
+        cacheSessionLabels(todaySessions);
+        const panel = byId("wellnessSessionStatus");
+        panel.hidden = false;
+        byId("sessionDateLabel").textContent = dateLabel(today);
+        const active = todaySessions.filter((item) => item.status === "open" && selectedFields(item).length > 0);
+        byId("sessionTitle").textContent = active.length ? "Today’s sessions" : "No Session today";
+        byId("sessionFieldsSummary").textContent = active.length
+            ? "Select an open session to submit your information."
+            : "There is no wellness session open right now.";
+        todaySessionsList.replaceChildren(...todaySessions.map((item, index) => {
+            const card = document.createElement("li");
+            card.className = "wellness-session-card";
+            const details = document.createElement("div");
+            const title = document.createElement("h3");
+            title.textContent = sessionTitle(item, todaySessions);
+            const fields = document.createElement("p");
+            fields.textContent = selectedFields(item).map((field) => fieldNames[field]).join(" · ");
+            const state = document.createElement("span");
+            state.className = "wellness-session-badge";
+            state.textContent = item.status === "open" ? "Open" : "Closed";
+            details.append(title, fields, state);
+            const actions = document.createElement("div");
+            actions.className = "wellness-session-actions";
+            if (item.status === "open") {
+                const open = document.createElement("button");
+                open.type = "button";
+                open.className = "wellness-secondary";
+                open.textContent = "Today’s info";
+                open.addEventListener("click", () => {
+                    void loadEntry(user.uid, today, item.id).then(() => editor.scrollIntoView({ behavior: "smooth", block: "start" }));
+                });
+                actions.append(open);
+            }
+            if (isAdmin && item.status === "open") {
+                const close = document.createElement("button");
+                close.type = "button";
+                close.className = "wellness-secondary";
+                close.textContent = "End session";
+                close.addEventListener("click", () => void closeSession(item));
+                actions.append(close);
+            }
+            card.append(details, actions);
+            if (canManage) renderSessionEntries(today, item, card, todaySessions);
+            return card;
+        }));
+        if (isAdmin) manageSessionButton.textContent = todaySessions.length ? "Start another session" : "Start a session";
+        renderSessionDateList();
+    }
+
+    async function loadTodaySession() {
+        todaySessions = await getSessionsForDate(today);
+        session = selectedSessionId ? todaySessions.find((item) => item.id === selectedSessionId) ?? null : null;
+        renderTodaySessions();
         if (canManage) {
             byId("wellnessMemberField").hidden = false;
             byId("wellnessStaffHistory").hidden = false;
@@ -389,12 +491,9 @@ async function initializeWellness(user) {
 
     async function openSessionDialog() {
         sessionStatusMessage.textContent = "";
-        const data = await getSession(today);
-        const selected = new Set(selectedFields(data));
-        for (const input of sessionForm.querySelectorAll("input[name='sessionField']")) input.checked = selected.has(input.value);
-        byId("wellnessSessionDialogTitle").textContent = data?.status === "open" ? "Edit today’s session" : "Start today’s wellness session";
-        sessionForm.querySelector("button[type='submit']").textContent = data?.status === "open" ? "Save session" : "Start session";
-        closeSessionButton.hidden = data?.status !== "open";
+        sessionForm.reset();
+        byId("wellnessSessionDialogTitle").textContent = todaySessions.length ? "Start another wellness session" : "Start a wellness session";
+        sessionForm.querySelector("button[type='submit']").textContent = "Start session";
         sessionDialog.showModal();
     }
 
@@ -405,25 +504,25 @@ async function initializeWellness(user) {
             sessionStatusMessage.textContent = "Choose at least one session field.";
             return;
         }
-        const existing = await getSession(today);
         const submit = sessionForm.querySelector("button[type='submit']");
         submit.disabled = true;
         sessionStatusMessage.textContent = "Saving session…";
         try {
-            await setDoc(sessionRef(today), {
+            const created = await addDoc(collection(db, "wellnessSessions"), {
                 date: today,
                 fields,
                 status: "open",
                 adminEditOpen: false,
-                createdBy: existing?.createdBy || user.uid,
-                createdAt: existing?.createdAt || serverTimestamp(),
+                createdBy: user.uid,
+                createdAt: serverTimestamp(),
                 updatedBy: user.uid,
                 updatedAt: serverTimestamp()
             });
             sessionDialog.close();
+            selectedSessionId = created.id;
             await loadTodaySession();
-            await loadEntry(targetUid, today);
-            sessionStatusMessage.textContent = "Session saved.";
+            await loadEntry(user.uid, today, created.id);
+            sessionStatusMessage.textContent = "Session started.";
         } catch (error) {
             console.error("Could not save wellness session", error);
             sessionStatusMessage.textContent = error.message || "Could not save the session. Check Firestore rules.";
@@ -432,32 +531,42 @@ async function initializeWellness(user) {
         }
     }
 
-    async function closeTodaySession() {
-        if (!session || !window.confirm("Close today’s wellness session? Members will no longer be able to submit.")) return;
+    async function closeSession(item) {
+        if (!item || !window.confirm("End this session? Members will no longer be able to submit.")) return;
         try {
-            await setDoc(sessionRef(today), { ...session, status: "closed", adminEditOpen: false, updatedBy: user.uid, updatedAt: serverTimestamp() });
-            sessionDialog.close();
+            const { id, ...data } = item;
+            await setDoc(sessionRef(id), { ...data, status: "closed", adminEditOpen: false, updatedBy: user.uid, updatedAt: serverTimestamp() });
             await loadTodaySession();
-            byId("wellnessSessionStatus").hidden = true;
-            formStatus.textContent = "Today’s wellness session is closed.";
+            if (selectedSessionId === id) {
+                session = { ...item, status: "closed" };
+                await loadEntry(user.uid, today, id);
+            }
         } catch (error) {
             sessionStatusMessage.textContent = error.message || "Could not close the session.";
         }
     }
 
     async function loadStaffDates() {
-        dateStatus.textContent = "Loading dates with submitted entries…";
+        dateStatus.textContent = "Loading session dates…";
         sessionDates.replaceChildren();
         memberLogs.clear();
         dateEntriesByDate.clear();
         try {
-            const logSets = await Promise.all(roster.map(async (member) => {
+            const [logSets, allSessions] = await Promise.all([Promise.all(roster.map(async (member) => {
                 const snapshot = await getDocs(query(collection(db, "wellnessLogs", member.uid, "days"), orderBy("date", "desc")));
                 const entries = snapshot.docs.map((item) => item.data());
                 memberLogs.set(member.uid, entries);
                 return entries.map((entry) => entry.date);
-            }));
-            const dates = [...new Set(logSets.flat())].sort((first, second) => second.localeCompare(first));
+            })), getDocs(query(collection(db, "wellnessSessions"), orderBy("date", "desc")))]);
+            const sessionDocs = allSessions.docs.map((item) => ({ id: item.id, ...item.data() }));
+            const groupedSessions = new Map();
+            for (const item of sessionDocs) {
+                if (!groupedSessions.has(item.date)) groupedSessions.set(item.date, []);
+                groupedSessions.get(item.date).push(item);
+            }
+            groupedSessions.forEach(cacheSessionLabels);
+            const sessionDates = sessionDocs.map((item) => item.date).filter(Boolean);
+            const dates = [...new Set([...logSets.flat(), ...sessionDates])].sort((first, second) => second.localeCompare(first));
             if (!dates.length) {
                 dateStatus.textContent = "No submitted wellness entries were found.";
                 return;
@@ -469,17 +578,13 @@ async function initializeWellness(user) {
         }
     }
 
-    function renderSessionDateList(dates = [...new Set([...(session?.status === "open" ? [today] : []), ...[...memberLogs.values()].flat().map((entry) => entry.date)])].sort((a, b) => b.localeCompare(a))) {
-        dateStatus.textContent = dates.length ? `${dates.length} date${dates.length === 1 ? "" : "s"} with submitted entries` : "No submitted wellness entries were found.";
+    function renderSessionDateList(dates = [...new Set([...todaySessions.map((item) => item.date), ...[...memberLogs.values()].flat().map((entry) => entry.date)])].sort((a, b) => b.localeCompare(a))) {
+        dateStatus.textContent = "";
         sessionDates.replaceChildren(...dates.map((date) => {
             const button = document.createElement("button");
             button.type = "button";
             button.className = "wellness-date-choice";
             button.textContent = dateLabel(date);
-            const count = roster.reduce((total, member) => total + Number(memberLogs.get(member.uid)?.some((entry) => entry.date === date)), 0);
-            const countLabel = document.createElement("span");
-            countLabel.textContent = `${count} entr${count === 1 ? "y" : "ies"}`;
-            button.append(countLabel);
             button.addEventListener("click", () => void showDateEntries(date));
             return button;
         }));
@@ -487,39 +592,71 @@ async function initializeWellness(user) {
 
     function watchTodaySubmissions() {
         stopSubmissionListeners.forEach((stop) => stop());
-        stopSubmissionListeners = roster.map((member) => onSnapshot(entryRef(member.uid, today), (snapshot) => {
+        stopSubmissionListeners = todaySessions.flatMap((item) => roster.map((member) => onSnapshot(entryRef(member.uid, item.id), (snapshot) => {
             const entries = memberLogs.get(member.uid) || [];
-            const withoutToday = entries.filter((entry) => entry.date !== today);
-            if (snapshot.exists()) withoutToday.unshift(snapshot.data());
-            memberLogs.set(member.uid, withoutToday);
-            renderSessionDateList();
-            if (byId("wellnessDateResultsTitle").textContent === `Entries for ${dateLabel(today)}`) {
+            const withoutSession = entries.filter((entry) => (entry.sessionId || entry.date) !== item.id);
+            if (snapshot.exists()) withoutSession.unshift(snapshot.data());
+            memberLogs.set(member.uid, withoutSession);
+            renderTodaySessions();
+            if (!byId("wellnessDateResults").hidden && byId("wellnessDateResultsTitle").dataset.date === today) {
                 void showDateEntries(today);
             }
         }, (error) => {
             console.error("Could not watch live wellness submissions", error);
             dateStatus.textContent = `Live submissions unavailable${error.code ? ` (${error.code})` : ""}.`;
-        }));
+        })));
     }
 
     async function showDateEntries(date) {
-        const entries = [];
-        for (const member of roster) {
-            const entry = memberLogs.get(member.uid)?.find((item) => item.date === date);
-            if (entry) entries.push({ member, entry });
+        let sessions = await getSessionsForDate(date);
+        const entries = roster.flatMap((member) => (memberLogs.get(member.uid) || [])
+            .filter((entry) => entry.date === date)
+            .map((entry) => ({ member, entry })));
+        const represented = new Set(sessions.map((item) => item.id));
+        for (const { entry } of entries) {
+            const sessionId = entry.sessionId || entry.date;
+            if (!represented.has(sessionId)) {
+                sessions.push({ id: sessionId, date, fields: [], status: "closed" });
+                represented.add(sessionId);
+            }
         }
+        sessions.sort((first, second) => {
+            const firstTime = first.createdAt?.toMillis?.() ?? 0;
+            const secondTime = second.createdAt?.toMillis?.() ?? 0;
+            return firstTime - secondTime || first.id.localeCompare(second.id);
+        });
+        cacheSessionLabels(sessions);
         dateEntriesByDate.set(date, entries);
         byId("wellnessDateResults").hidden = false;
-        byId("wellnessDateResultsTitle").textContent = `Entries for ${dateLabel(date)}`;
-        byId("wellnessDateResultsStatus").textContent = `${entries.length} member${entries.length === 1 ? "" : "s"} submitted`;
-        dateEntries.replaceChildren(...entries.map(({ member, entry }) => createHistoryRow(entry, true, member)));
+        byId("wellnessDateResultsTitle").textContent = `Sessions for ${dateLabel(date)}`;
+        byId("wellnessDateResultsTitle").dataset.date = date;
+        byId("wellnessDateResultsStatus").textContent = sessions.length
+            ? `${sessions.length} session${sessions.length === 1 ? "" : "s"}`
+            : "No wellness sessions were recorded for this date.";
+        dateEntries.replaceChildren(...sessions.map((item) => {
+            const card = document.createElement("li");
+            card.className = "wellness-session-card";
+            const title = document.createElement("h3");
+            title.textContent = sessionTitle(item, sessions);
+            const fields = document.createElement("p");
+            fields.textContent = selectedFields(item).map((field) => fieldNames[field]).join(" · ") || "Session details unavailable";
+            const matching = entries.filter(({ entry }) => (entry.sessionId || entry.date) === item.id);
+            const submitted = document.createElement("p");
+            submitted.className = "wellness-session-count";
+            submitted.textContent = `${matching.length} member${matching.length === 1 ? "" : "s"} submitted`;
+            const list = document.createElement("ul");
+            list.className = "wellness-history";
+            list.replaceChildren(...matching.map(({ member, entry }) => createHistoryRow(entry, true, member)));
+            card.append(title, fields, submitted, list);
+            return card;
+        }));
     }
 
-    async function toggleMemberEditing(member, date) {
-        const currentlyOpen = await canEditDate(date, member.uid, member.park || "");
+    async function toggleMemberEditing(member, date, sessionId = date) {
+        const currentlyOpen = await canEditDate(date, member.uid, member.park || "", sessionId);
         try {
-            if (isAdmin && !(await getSession(date))) {
-                const snapshot = await getDoc(entryRef(member.uid, date));
+            if (isAdmin && !(await getSession(sessionId))) {
+                const snapshot = await getDoc(entryRef(member.uid, sessionId));
                 const entry = snapshot.data();
                 if (!entry) throw new Error("This member has no saved entry for that date.");
                 const fields = [
@@ -527,7 +664,7 @@ async function initializeWellness(user) {
                     ...(entry.suryaNamaskarCount != null ? ["suryaNamaskar"] : []),
                     ...(entry.weightKg != null ? ["weight"] : [])
                 ];
-                await setDoc(sessionRef(date), {
+                await setDoc(sessionRef(sessionId), {
                     date, fields, status: "closed", adminEditOpen: false,
                     createdBy: user.uid, createdAt: serverTimestamp(),
                     updatedBy: user.uid, updatedAt: serverTimestamp()
@@ -540,7 +677,7 @@ async function initializeWellness(user) {
                 updatedBy: user.uid,
                 updatedAt: serverTimestamp()
             };
-            await setDoc(memberAccessRef(date, member.uid), access);
+            await setDoc(memberAccessRef(sessionId, member.uid), access);
             if (dateEntriesByDate.has(date)) {
                 await showDateEntries(date);
             }
@@ -590,6 +727,9 @@ async function initializeWellness(user) {
                 collection(db, "wellnessLogs", member.uid, "days"), orderBy("date", "desc")
             ))).docs.map((item) => item.data());
             memberLogs.set(member.uid, entries);
+            const dates = [...new Set(entries.map((entry) => entry.date))];
+            const sessionGroups = await Promise.all(dates.map((date) => getSessionsForDate(date)));
+            sessionGroups.forEach(cacheSessionLabels);
             byId("wellnessMemberHistoryStatus").textContent = entries.length ? "" : "No previous logs have been submitted.";
             memberHistoryList.replaceChildren(...entries.map((entry) => createHistoryRow(entry, false, member)));
         } catch (error) {
@@ -614,7 +754,7 @@ async function initializeWellness(user) {
             screenshotInput.focus();
             return;
         }
-        const editable = targetUid === user.uid && !loadedEntry && session?.status === "open" && selectedDate === today
+        const editable = canSubmit && targetUid === user.uid && !loadedEntry && session?.status === "open" && selectedDate === today
             || editAccessOpen;
         if (!editable) {
             formStatus.textContent = "This entry is locked. Ask an Admin or Host to open editing for this date.";
@@ -629,9 +769,10 @@ async function initializeWellness(user) {
             const timestamp = serverTimestamp();
             const hasScreenshot = fields.has("running") && Boolean(screenshot || existingScreenshot);
             const batch = writeBatch(db);
-            batch.set(entryRef(targetUid, selectedDate), {
+            batch.set(entryRef(targetUid, selectedSessionId), {
                 uid: targetUid,
                 date: selectedDate,
+                sessionId: selectedSessionId,
                 suryaNamaskarCount: count,
                 weightKg: weight,
                 runningDurationMinutes: minutes,
@@ -643,7 +784,7 @@ async function initializeWellness(user) {
                 updatedAt: timestamp
             });
             if (screenshot) {
-                batch.set(evidenceRef(targetUid, selectedDate), {
+                batch.set(evidenceRef(targetUid, selectedSessionId), {
                     screenshotDataUrl: screenshot,
                     uploadedBy: user.uid,
                     updatedAt: timestamp
@@ -651,7 +792,7 @@ async function initializeWellness(user) {
             }
             await batch.commit();
             dirty = false;
-            await loadEntry(targetUid, selectedDate);
+            await loadEntry(targetUid, selectedDate, selectedSessionId);
             formStatus.textContent = "Wellness entry saved.";
             if (canManage) {
                 memberLogs.delete(targetUid);
@@ -675,13 +816,28 @@ async function initializeWellness(user) {
         byId("searchByMember").setAttribute("aria-pressed", String(!byDate));
     }
 
+    historyToggle.addEventListener("click", () => {
+        const expanded = historyToggle.getAttribute("aria-expanded") === "true";
+        historyToggle.setAttribute("aria-expanded", String(!expanded));
+        personalHistoryContent.hidden = expanded;
+        historyToggle.textContent = expanded ? "See previous sessions" : "Hide previous sessions";
+    });
+
+    function clearSearchMode() {
+        activeSearchMode = "";
+        byId("wellnessDateSearch").hidden = true;
+        byId("wellnessMemberSearch").hidden = true;
+        byId("searchByDate").setAttribute("aria-pressed", "false");
+        byId("searchByMember").setAttribute("aria-pressed", "false");
+    }
+
     byId("searchByDate").addEventListener("click", () => switchSearchMode("date"));
     byId("searchByMember").addEventListener("click", () => switchSearchMode("member"));
+    clearSearchMode();
     memberSearch.addEventListener("input", renderMemberSearch);
     memberSort.addEventListener("change", renderMemberSearch);
     manageSessionButton.addEventListener("click", () => void openSessionDialog());
     byId("cancelWellnessSession").addEventListener("click", () => sessionDialog.close());
-    closeSessionButton.addEventListener("click", () => void closeTodaySession());
     sessionForm.addEventListener("submit", saveSession);
     byId("closeWellnessMemberHistory").addEventListener("click", () => memberHistoryDialog.close());
     byId("closeWellnessScreenshot").addEventListener("click", () => byId("wellnessScreenshotDialog").close());
@@ -691,7 +847,7 @@ async function initializeWellness(user) {
     memberHistoryDialog.addEventListener("click", (event) => {
         if (event.target === memberHistoryDialog) memberHistoryDialog.close();
     });
-    memberSelect.addEventListener("change", () => void loadEntry(memberSelect.value, today));
+    memberSelect.addEventListener("change", () => void loadEntry(memberSelect.value, selectedDate, selectedSessionId || selectedDate));
     form.addEventListener("submit", onSubmitEntry);
     screenshotInput.addEventListener("change", () => {
         const file = screenshotInput.files?.[0];
@@ -714,7 +870,7 @@ async function initializeWellness(user) {
         dirty = true;
     });
     form.addEventListener("input", () => { dirty = true; });
-    byId("viewSavedScreenshot").addEventListener("click", () => void showScreenshot(targetUid, selectedDate));
+    byId("viewSavedScreenshot").addEventListener("click", () => void showScreenshot(targetUid, selectedSessionId || selectedDate));
 
     if (canManage) {
         try {
@@ -733,31 +889,19 @@ async function initializeWellness(user) {
 
     try {
         await loadTodaySession();
-        await loadEntry(user.uid, today);
-        byId("wellnessSessionStatus").hidden = session?.status !== "open";
-        stopSessionListener = onSnapshot(sessionRef(today), (snapshot) => {
-            const nextSession = snapshot.data() ?? null;
-            const previousKey = `${session?.status || ""}:${selectedFields(session).join(",")}`;
-            const nextKey = `${nextSession?.status || ""}:${selectedFields(nextSession).join(",")}`;
-            session = nextSession;
-            const open = session?.status === "open" && selectedFields(session).length > 0;
-            byId("wellnessSessionStatus").hidden = !open;
-            if (open) {
-                byId("sessionDateLabel").textContent = dateLabel(today);
-                setSelectedFields(selectedFields(session));
-                byId("sessionStateBadge").textContent = "Open";
-            }
-            if (isAdmin) manageSessionButton.textContent = open ? "Edit today’s session" : "Start today’s session";
-            renderSessionDateList();
-            if (previousKey !== nextKey && selectedDate === today) void loadEntry(targetUid, today);
+        await loadPersonalHistory();
+        stopSessionListener = onSnapshot(query(collection(db, "wellnessSessions"), where("date", "==", today)), (snapshot) => {
+            todaySessions = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+                .sort((first, second) => (first.createdAt?.toMillis?.() ?? 0) - (second.createdAt?.toMillis?.() ?? 0)
+                    || first.id.localeCompare(second.id));
+            session = selectedSessionId ? todaySessions.find((item) => item.id === selectedSessionId) ?? null : null;
+            renderTodaySessions();
+            if (canManage) watchTodaySubmissions();
+            if (selectedSessionId && selectedDate === today) void loadEntry(targetUid, today, selectedSessionId);
         }, (error) => {
             console.error("Could not watch the wellness session", error);
         });
         if (canManage) {
-            watchTodaySubmissions();
-            renderSessionDateList();
-            const hasTodayEntries = roster.some((member) => memberLogs.get(member.uid)?.some((entry) => entry.date === today));
-            if (session?.status === "open" || hasTodayEntries) void showDateEntries(today);
             window.addEventListener("pagehide", () => {
                 stopSubmissionListeners.forEach((stop) => stop());
                 stopTargetEditListener?.();
