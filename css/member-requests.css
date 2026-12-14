@@ -200,6 +200,7 @@ body {
     flex: 0 0 auto;
     gap: 8px;
     margin: 0;
+    margin-left: auto;
 }
 
 .requestActions[hidden],
@@ -241,6 +242,7 @@ body {
     .requestActions {
         flex-direction: column;
         gap: 5px;
+        margin-left: 0;
     }
 
     .requestActions button {
