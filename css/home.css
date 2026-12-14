@@ -482,6 +482,11 @@ body.drawer-open {
 .home-wellness-session-action { display: flex; align-items: center; gap: 10px; font-weight: 700; }
 .home-wellness-session:hover { border-color: #63936d; transform: translateY(-1px); }
 @media (max-width: 620px) {
+    .home-drawer {
+        width: min(82vw, 320px);
+        padding: 18px;
+    }
+
     .home-wellness-session { align-items: flex-start; flex-wrap: wrap; padding: 15px; }
     .home-wellness-session-action { width: 100%; padding-left: 60px; }
 }

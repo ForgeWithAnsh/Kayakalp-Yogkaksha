@@ -340,3 +340,72 @@
 .announcement-pin-dialog::backdrop {
     background: rgb(0 0 0 / 45%);
 }
+
+.announcement-compose {
+    display: grid;
+    gap: 8px;
+    padding: 9px;
+    border: 1px solid var(--yoga-control-line);
+    border-radius: 16px;
+    background: var(--yoga-surface);
+    box-shadow: 0 5px 16px rgb(17 39 27 / 7%);
+}
+
+.announcement-compose textarea {
+    display: block;
+    flex: none;
+    min-width: 0;
+    width: 100%;
+    min-height: 68px;
+    max-height: 150px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--yoga-ink);
+    font: 400 1rem/1.45 var(--yoga-sans);
+    resize: vertical;
+}
+
+.announcement-compose textarea:focus { outline: none; }
+.announcement-compose textarea::placeholder { color: var(--yoga-muted); }
+
+.announcement-compose-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding-top: 7px;
+    border-top: 1px solid var(--yoga-line);
+}
+
+.announcement-icon-button {
+    display: grid;
+    flex: 0 0 42px;
+    width: 42px;
+    min-height: 42px;
+    place-items: center;
+    padding: 8px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--yoga-green-dark);
+    cursor: pointer;
+}
+
+.announcement-icon-button:hover { border-color: var(--yoga-line); background: var(--yoga-paper); }
+.announcement-icon-button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.announcement-compose-toolbar #announcementPriority { margin-left: auto; }
+.announcement-compose-toolbar .announcement-primary { border-color: var(--yoga-green); background: var(--yoga-green); color: #fff; }
+.announcement-compose-toolbar .announcement-primary:hover { border-color: var(--yoga-green-dark); background: var(--yoga-green-dark); }
+.announcement-priority-button[data-important="true"] { border-color: #b82f2f; background: #fff0ed; color: #a52222; }
+.announcement-icon-button[data-recording="true"] { border-color: #b82f2f; background: #fff0ed; color: #a52222; animation: announcement-recording-pulse 1.2s ease-in-out infinite alternate; }
+.announcement-icon-button:disabled { opacity: .55; cursor: default; }
+.announcement-compose-toolbar button[hidden] { display: none; }
+
+@keyframes announcement-recording-pulse { to { box-shadow: 0 0 0 4px rgb(184 47 47 / 13%); } }
+
+@media (max-width: 480px) {
+    .announcement-editor { max-height: 62dvh; padding: 10px; }
+    .announcement-compose-toolbar { gap: 3px; }
+    .announcement-icon-button { flex-basis: 40px; width: 40px; min-height: 40px; padding: 7px; }
+}

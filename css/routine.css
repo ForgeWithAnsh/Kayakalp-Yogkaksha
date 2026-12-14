@@ -50,7 +50,7 @@
 
 .routine-card h2 { color: var(--yoga-ink); font-size: 1.18rem; font-weight: 650; }
 .routine-group-time { margin-top: 6px; color: var(--yoga-muted); font-size: .9rem; font-weight: 600; }
-.routine-asana-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 8px; margin-top: 14px; list-style: none; }
+.routine-asana-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 14px; list-style: none; }
 .routine-asana-list li { padding: 10px 12px; border: 1px solid var(--yoga-line); border-radius: 11px; background: var(--yoga-paper); }
 .routine-status { margin-block: 6px 12px; color: var(--yoga-muted); line-height: 1.45; }
 .routine-status:empty { display: none; }
@@ -76,13 +76,18 @@
 }
 .routine-editor-sections { display: grid; gap: 14px; margin-top: 14px; }
 .routine-edit-section { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--yoga-line); border-radius: 14px; background: var(--yoga-paper); }
-.routine-edit-section > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.routine-edit-section > header { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .routine-edit-section > header h3 { color: var(--yoga-ink); font-size: 1rem; }
 .routine-time-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .routine-duration { color: var(--yoga-muted); font-size: .9rem; }
 .routine-edit-asanas { display: grid; gap: 8px; }
-.routine-edit-asana { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; padding: 10px; border: 1px solid var(--yoga-line); border-radius: 11px; background: var(--yoga-surface); }
+.routine-edit-asana { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: end; gap: 8px; padding: 10px; border: 1px solid var(--yoga-line); border-radius: 11px; background: var(--yoga-surface); }
 .routine-edit-asana input { font-weight: 400 !important; }
+.routine-drag-handle { display: grid; flex: 0 0 40px; width: 40px; height: 40px; place-items: center; padding: 8px; border: 1px solid var(--yoga-line); border-radius: 10px; background: var(--yoga-surface); color: var(--yoga-muted); cursor: grab; touch-action: none; }
+.routine-drag-handle:active { cursor: grabbing; }
+.routine-drag-handle svg { width: 19px; height: 19px; fill: currentColor; }
+.routine-edit-section.is-dragging, .routine-edit-asana.is-dragging { opacity: .55; outline: 2px dashed var(--yoga-green); }
+#routineList[hidden] { display: none; }
 .routine-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .routine-button { min-height: 44px; padding: 7px 12px; border: 1px solid var(--yoga-control-line); border-radius: 10px; background: var(--yoga-surface); color: var(--yoga-green-dark); font: 600 .9rem var(--yoga-sans); }
 .routine-primary { border-color: var(--yoga-green); background: var(--yoga-green); color: white; }
@@ -92,6 +97,8 @@
 
 @media (max-width: 520px) {
     .routine-time-fields { grid-template-columns: 1fr; }
-    .routine-edit-section > header { align-items: flex-start; flex-direction: column; }
-    .routine-edit-asana { grid-template-columns: 1fr; }
+    .routine-edit-section > header { grid-template-columns: 40px minmax(0, 1fr); }
+    .routine-edit-section > header .remove-routine-section { grid-column: 2; justify-self: start; }
+    .routine-edit-asana { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 6px; padding: 8px; }
+    .routine-edit-asana .routine-drag-handle { width: 36px; height: 40px; }
 }

@@ -20,6 +20,9 @@
     border: 1px solid #d9dfd0; border-radius: 17px; background: #fffdf8;
     box-shadow: 0 4px 14px rgb(0 0 0 / 5%); transition: opacity .15s ease, transform .15s ease;
 }
+.asana[data-actionable="true"] { cursor: pointer; }
+.asana[data-actionable="true"]:hover { border-color: #adc0a7; transform: translateY(-1px); }
+.asana[data-actionable="true"]:focus-visible { outline: 3px solid #55795a; outline-offset: 3px; }
 .asana-unavailable { opacity: .56; background: #f1f0ea; }
 .asana-name { width: fit-content; padding: 0; border: 0; background: none; color: #354e38; font: 650 1.08rem system-ui, sans-serif; text-align: left; cursor: pointer; }
 .asana-empty { margin: 0; color: #625d54; font-size: .88rem; }
@@ -43,11 +46,19 @@
 .asana-dialog video { display: block; width: 100%; max-height: 65vh; border-radius: 12px; background: #171717; }
 .asana-dialog > .yoga-action { margin-top: 12px; }
 .asana-editor { width: min(calc(100% - 28px), 620px); }
-.asana-editor-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #e6e9df; }
-.asana-editor-row > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.asana-editor-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #e6e9df; }
 .asana-editor-row button { min-height: 38px; padding: 6px 9px; border: 1px solid #d0d9ca; border-radius: 9px; background: #fff; color: #425a42; cursor: pointer; }
 .asana-editor-row button:disabled { opacity: .5; }
+.asana-editor-row .asana-reorder-handle { display: grid; width: 40px; height: 40px; place-items: center; padding: 8px; color: #687768; cursor: grab; touch-action: none; }
+.asana-reorder-handle:active { cursor: grabbing; }
+.asana-reorder-handle svg { width: 19px; height: 19px; fill: currentColor; }
+.asana-editor-row.is-dragging { opacity: .55; outline: 2px dashed #55795a; }
 .asana-add-field { display: grid; gap: 6px; margin-top: 16px; font-weight: 600; }
 .asana-add-field input { min-height: 42px; padding: 8px 10px; border: 1px solid #c8cfbf; border-radius: 10px; font: inherit; }
 .yoga-content :focus-visible, .asana-dialog :focus-visible { outline: 2px solid #55795a; outline-offset: 3px; }
-@media (max-width: 420px) { .yoga-content { padding-inline: 15px; } .asana-dialog { padding: 17px; } }
+@media (max-width: 420px) {
+    .yoga-content { padding-inline: 15px; }
+    .asana-dialog { padding: 17px; }
+    .asana-editor-row { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 6px; }
+    .asana-editor-row .asana-reorder-handle { width: 36px; }
+}

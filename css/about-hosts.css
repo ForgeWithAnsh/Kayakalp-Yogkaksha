@@ -42,6 +42,7 @@
 }
 
 .host-card {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(140px, 240px) minmax(0, 1fr);
     grid-template-rows: auto auto auto auto auto;
@@ -57,6 +58,30 @@
     text-align: left;
     overflow-wrap: anywhere;
 }
+
+.host-drag-handle {
+    position: absolute;
+    z-index: 1;
+    top: 12px;
+    left: 12px;
+    display: grid;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    padding: 8px;
+    border: 1px solid var(--yoga-line);
+    border-radius: 12px;
+    background: var(--yoga-surface);
+    color: var(--yoga-muted);
+    cursor: grab;
+    touch-action: none;
+}
+
+.host-drag-handle[hidden] { display: none; }
+.host-drag-handle:active { cursor: grabbing; }
+.host-drag-handle svg { width: 20px; height: 20px; fill: currentColor; }
+.host-card.is-dragging { opacity: .55; outline: 2px dashed var(--yoga-green); }
+.host-card.is-dragging .host-drag-handle { cursor: grabbing; }
 
 .host-card + .host-card {
     border-top: 1px solid var(--yoga-line);
