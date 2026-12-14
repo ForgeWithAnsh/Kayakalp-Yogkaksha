@@ -1,6 +1,7 @@
 import { getUsersByApprovalStatus, updateApprovalStatus } from "./firebase.js";
 import { checkSession } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
+import { renderProfilePhoto } from "./profile-photo.js";
 
 const user = await checkSession({ roles: ["admin", "host"] }).catch(() => null);
 if (user && (user.role === "admin" || await roleHasPermission(user.role, "manageMembers").catch(() => false))) {
@@ -54,16 +55,18 @@ function initializeRequests(user) {
         for (const [id, field] of Object.entries(profileFields)) {
             document.getElementById(id).textContent = request[field] || "—";
         }
-        document.getElementById("requestAvatar").textContent = request.fullName?.charAt(0).toUpperCase() || "?";
+        renderProfilePhoto(document.getElementById("requestAvatar"), request.fullName, request.photoDataUrl);
         details.showModal();
     }
 
     function createCard(request) {
         const card = template.content.firstElementChild.cloneNode(true);
         const name = card.querySelector(".requestDetailsButton");
-        name.textContent = request.fullName || "Unnamed member";
+        const displayName = request.fullName || "Unnamed member";
+        name.setAttribute("aria-label", `View ${displayName}’s registration details`);
+        card.querySelector(".requestName").textContent = displayName;
+        renderProfilePhoto(card.querySelector(".request-card-avatar"), displayName, request.photoDataUrl);
         name.addEventListener("click", () => openDetails(request));
-        card.querySelector(".requestInfo").textContent = request.phone || "No phone number";
 
         const approve = card.querySelector(".approveButton");
         const reject = card.querySelector(".rejectButton");
@@ -72,8 +75,14 @@ function initializeRequests(user) {
         reject.hidden = currentStatus !== "pending";
         approve.disabled = pendingUpdates.has(request.uid);
         reject.disabled = approve.disabled;
-        approve.addEventListener("click", () => saveRequest(request, "approved", [approve, reject]));
-        reject.addEventListener("click", () => saveRequest(request, "rejected", [approve, reject]));
+        approve.addEventListener("click", (event) => {
+            event.stopPropagation();
+            void saveRequest(request, "approved", [approve, reject]);
+        });
+        reject.addEventListener("click", (event) => {
+            event.stopPropagation();
+            void saveRequest(request, "rejected", [approve, reject]);
+        });
         return card;
     }
 
