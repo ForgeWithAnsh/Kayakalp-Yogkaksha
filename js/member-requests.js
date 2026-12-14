@@ -47,6 +47,26 @@ function initializeRequests(user) {
             || (error?.message ? `Could not update the request: ${error.message}` : "Could not update the request. Please try again.");
     }
 
+    function requestLoadErrorMessage(error) {
+        console.error("Could not load member requests", error);
+
+        const code = String(error?.code || "").replace(/^firestore\//, "");
+        if (code === "permission-denied") {
+            return "Firestore denied access to the request list. Publish the current Firestore Rules and confirm this account is approved with the Admin role.";
+        }
+        if (code === "failed-precondition") {
+            return "Firestore needs an index for this request query. Open the browser console for the index link, or deploy firestore.indexes.json.";
+        }
+        if (code === "unauthenticated") {
+            return "Your sign-in expired. Sign out, sign in again, and reload the request list.";
+        }
+        if (code === "unavailable" || code === "deadline-exceeded") {
+            return "Could not reach Firestore. Check your connection and select a request tab to retry.";
+        }
+
+        return `Could not load requests${code ? ` (${code})` : ""}. Select a tab to retry.`;
+    }
+
     document.querySelector(".topBar p").textContent = user.role === "admin"
         ? "Review and approve requests across all parks."
         : `Review requests from ${user.park || "your park"}. Admins handle approvals.`;
@@ -106,8 +126,8 @@ function initializeRequests(user) {
             status.textContent = cards.length
                 ? String(cards.length) + (cards.length === 1 ? " request found" : " requests found")
                 : "No " + currentStatus + " requests.";
-        } catch {
-            if (version === requestVersion) status.textContent = "Could not load requests. Select the tab to try again.";
+        } catch (error) {
+            if (version === requestVersion) status.textContent = requestLoadErrorMessage(error);
         } finally {
             if (version === requestVersion) list.removeAttribute("aria-busy");
         }
