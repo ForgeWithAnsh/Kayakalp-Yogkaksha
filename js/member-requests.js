@@ -30,6 +30,22 @@ function initializeRequests(user) {
     let currentStatus = "pending";
     let requestVersion = 0;
 
+    function approvalErrorMessage(error) {
+        console.error("Could not update the member request", error);
+
+        const code = String(error?.code || "").replace(/^functions\//, "");
+        const messages = {
+            "not-found": "The approval service or member record could not be found. Confirm Functions are deployed and reload requests.",
+            "unavailable": "The approval service is unavailable. Check that Firebase Functions are deployed and try again.",
+            "permission-denied": "Only an approved Admin account can approve or reject member requests.",
+            "unauthenticated": "Your sign-in expired. Sign out, sign in again as Admin, and retry.",
+            "failed-precondition": "This request is no longer pending, or the member ID counter needs administrator maintenance."
+        };
+
+        return messages[code]
+            || (error?.message ? `Could not update the request: ${error.message}` : "Could not update the request. Please try again.");
+    }
+
     document.querySelector(".topBar p").textContent = user.role === "admin"
         ? "Review and approve requests across all parks."
         : `Review requests from ${user.park || "your park"}. Admins handle approvals.`;
@@ -101,8 +117,8 @@ function initializeRequests(user) {
         try {
             await updateApprovalStatus(request.uid, nextStatus);
             actionStatus.textContent = "Request " + nextStatus + ".";
-        } catch {
-            actionStatus.textContent = "Could not update the request. Please try again.";
+        } catch (error) {
+            actionStatus.textContent = approvalErrorMessage(error);
         } finally {
             pendingUpdates.delete(request.uid);
             await loadRequests();
