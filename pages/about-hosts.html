@@ -35,6 +35,9 @@
 
     <template id="hostCardTemplate">
         <article class="host-card">
+            <button class="host-drag-handle" type="button" aria-label="Hold and drag to reorder host profiles" title="Hold and drag to reorder" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="6" r="1.5"/><circle cx="16" cy="6" r="1.5"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/><circle cx="8" cy="18" r="1.5"/><circle cx="16" cy="18" r="1.5"/></svg>
+            </button>
             <span class="host-avatar" aria-hidden="true"></span>
             <h2></h2>
             <p class="host-branch"></p>
@@ -44,8 +47,6 @@
             <div class="host-actions" hidden>
                 <button class="edit-host" type="button">Edit</button>
                 <button class="delete-host" type="button">Remove</button>
-                <button class="move-host-up" type="button" hidden>Move up</button>
-                <button class="move-host-down" type="button" hidden>Move down</button>
             </div>
         </article>
     </template>
@@ -87,6 +88,7 @@
 
             <p id="hostFormStatus" class="hosts-status" role="status"></p>
             <div class="host-actions">
+                <button id="deleteEditedHost" class="delete-host" type="button" hidden>Delete profile</button>
                 <button id="saveBioButton" class="save-host" type="submit">Save</button>
                 <button id="cancelBioButton" type="button">Cancel</button>
             </div>

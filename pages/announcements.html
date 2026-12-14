@@ -34,18 +34,29 @@
         <section class="announcement-editor" id="announcementEditor" aria-labelledby="announcementEditorTitle" hidden>
             <h2 id="announcementEditorTitle">New announcement</h2>
             <form id="announcementForm">
-                <label for="announcementTitle">Title</label>
-                <input id="announcementTitle" name="title" maxlength="120" required>
-
                 <div id="announcementDraftMedia"></div>
-                <div class="announcement-actions announcement-compose">
-                    <button id="announcementTemplatesButton" type="button" aria-expanded="false" aria-controls="announcementTemplates">Templates</button>
-                    <textarea id="announcementText" name="message" rows="2" maxlength="2000" aria-label="Message" placeholder="Write an announcement"></textarea>
-                    <button id="recordAnnouncement" type="button">Mic</button>
-                    <button id="attachAnnouncementPhoto" type="button">Photos</button>
-                    <button id="announcementPriority" type="button" aria-pressed="false">Normal</button>
-                    <button class="announcement-primary" id="sendAnnouncementButton" type="submit">Publish</button>
-                    <button id="cancelAnnouncementButton" type="button" hidden>Cancel</button>
+                <div class="announcement-compose">
+                    <textarea id="announcementDraft" name="draft" rows="2" maxlength="2200" aria-label="Announcement title and message" placeholder="Title on the first line, announcement below…"></textarea>
+                    <div class="announcement-compose-toolbar">
+                        <button class="announcement-icon-button" id="announcementTemplatesButton" type="button" aria-label="Choose a template" title="Choose a template" aria-expanded="false" aria-controls="announcementTemplates">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M8.5 12h7M8.5 15.5h7"/></svg>
+                        </button>
+                        <button class="announcement-icon-button" id="recordAnnouncement" type="button" aria-label="Record voice message" title="Record voice message">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8"/></svg>
+                        </button>
+                        <button class="announcement-icon-button" id="attachAnnouncementPhoto" type="button" aria-label="Attach photo" title="Attach photo">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m5 17 5-5 3.5 3 2.5-2 3 4"/></svg>
+                        </button>
+                        <button class="announcement-icon-button announcement-priority-button" id="announcementPriority" type="button" aria-label="Normal importance" title="Normal importance" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>
+                        </button>
+                        <button class="announcement-icon-button announcement-primary" id="sendAnnouncementButton" type="submit" aria-label="Publish announcement" title="Publish announcement">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.2 18-3.9-7.9L2 9.2 21 3Z"/><path d="M10 13 21 3"/></svg>
+                        </button>
+                        <button class="announcement-icon-button" id="cancelAnnouncementButton" type="button" aria-label="Discard draft" title="Discard draft" hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                        </button>
+                    </div>
                 </div>
                 <input id="announcementPhotoInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
                 <div class="announcement-actions" id="announcementTemplates" hidden></div>

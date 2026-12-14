@@ -9,7 +9,7 @@
         name="viewport"
         content="width=device-width, initial-scale=1">
 
-    <title>Report an Issue</title>
+    <title>Issue Center | Patanjali Kayakalp Yogkaksha</title>
 
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/report-bug.css">
@@ -46,18 +46,12 @@
 
             </button>
 
-            <h1>
-
-                Report an Issue
-
-            </h1>
+            <h1 id="reportPageTitle">Report an Issue</h1>
 
         </header>
 
-
-        <!-- Report Card -->
-
-        <section class="report-card">
+        <section id="issueReportForm" hidden aria-label="Submit an issue report">
+            <div class="report-card">
 
             <!-- Issue Title -->
 
@@ -155,24 +149,37 @@
                 id="device" maxlength="200"
                 placeholder="e.g. Redmi Note 13">
 
-            <label for="issueScreenshot">Screenshot (Optional)</label>
-            <input id="issueScreenshot" type="file" accept="image/jpeg,image/png,image/webp">
-            <p id="screenshotStatus" class="screenshot-status" role="status">Add a screenshot to help explain the issue.</p>
-            <img id="screenshotPreview" class="screenshot-preview" alt="Screenshot preview" hidden>
+            <div class="screenshot-field">
+                <label class="screenshot-label" for="issueScreenshot">Screenshot (Optional)</label>
+                <div class="screenshot-picker">
+                    <input id="issueScreenshot" class="screenshot-file-input" type="file" accept="image/jpeg,image/png,image/webp">
+                    <label class="screenshot-picker-button" for="issueScreenshot">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M5 14.5v4A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-4"/></svg>
+                        <span>Choose screenshot</span>
+                    </label>
+                    <span id="screenshotFileName" class="screenshot-file-name">No screenshot selected</span>
+                </div>
+                <p id="screenshotStatus" class="screenshot-status" role="status">Add a screenshot to help explain the issue.</p>
+                <img id="screenshotPreview" class="screenshot-preview" alt="Screenshot preview" hidden>
+            </div>
 
 
+            </div>
+
+            <button class="submit-button" id="submitButton" type="button">Send Report</button>
         </section>
 
+        <section id="myReportsSection" class="report-history" hidden aria-labelledby="myReportsTitle">
+            <h2 id="myReportsTitle">My issue reports</h2>
+            <p id="myReportsStatus" class="report-list-status" role="status">Loading your reports…</p>
+            <div id="myReportsList" class="report-list"></div>
+        </section>
 
-        <!-- Submit -->
-
-        <button
-    class="submit-button"
-    id="submitButton">
-
-    Send Report
-
-</button>
+        <section id="adminIssuesSection" class="report-history" hidden aria-labelledby="adminIssuesTitle">
+            <h2 id="adminIssuesTitle">Submitted issue reports</h2>
+            <p id="adminIssuesStatus" class="report-list-status" role="status">Loading reports…</p>
+            <div id="adminIssuesList" class="report-list"></div>
+        </section>
 
     </div>
     

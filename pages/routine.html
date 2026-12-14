@@ -50,7 +50,13 @@
 
     <template id="routineSectionTemplate">
         <section class="routine-edit-section">
-            <header><h3>Main category</h3><button class="routine-button routine-remove remove-routine-section" type="button">Remove category</button></header>
+            <header>
+                <button class="routine-drag-handle" type="button" aria-label="Hold and drag to reorder categories" title="Hold and drag to reorder">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="6" r="1.5"/><circle cx="16" cy="6" r="1.5"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/><circle cx="8" cy="18" r="1.5"/><circle cx="16" cy="18" r="1.5"/></svg>
+                </button>
+                <h3>Main category</h3>
+                <button class="routine-button routine-remove remove-routine-section" type="button">Remove category</button>
+            </header>
             <label>Category name <input name="groupName" maxlength="80" required></label>
             <div class="routine-time-fields">
                 <label>Start time <input name="startTime" type="time" step="60"></label>
@@ -64,8 +70,11 @@
 
     <template id="routineAsanaTemplate">
         <div class="routine-edit-asana">
+            <button class="routine-drag-handle" type="button" aria-label="Hold and drag to reorder asanas" title="Hold and drag to reorder">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="6" r="1.5"/><circle cx="16" cy="6" r="1.5"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/><circle cx="8" cy="18" r="1.5"/><circle cx="16" cy="18" r="1.5"/></svg>
+            </button>
             <label>Asana <input maxlength="120" required></label>
-            <button class="routine-button routine-remove" type="button">Remove</button>
+            <button class="routine-button routine-remove remove-routine-asana" type="button">Remove</button>
         </div>
     </template>
 

@@ -68,7 +68,7 @@
         <section id="wellnessEditor" class="wellness-panel" hidden aria-labelledby="wellnessFormTitle">
             <div class="wellness-panel-heading">
                 <div>
-                    <h2 id="wellnessFormTitle">Your daily entry</h2>
+                    <h2 id="wellnessFormTitle">Today’s info</h2>
                     <p id="wellnessFormDescription">Submit your measures for today’s session.</p>
                 </div>
                 <label id="wellnessMemberField" class="wellness-field" hidden>
@@ -117,26 +117,29 @@
         <section id="wellnessHistoryPanel" class="wellness-panel" hidden aria-labelledby="wellnessHistoryTitle">
             <div class="wellness-panel-heading">
                 <div>
-                    <h2 id="wellnessHistoryTitle">Previous logs</h2>
-                    <p id="wellnessHistoryDescription">Your latest wellness records.</p>
+                    <h2 id="wellnessHistoryTitle">Previous sessions</h2>
+                    <p id="wellnessHistoryDescription">Your submitted wellness records.</p>
                 </div>
+                <button id="togglePersonalHistory" class="wellness-secondary" type="button" aria-expanded="false">See previous sessions</button>
             </div>
-            <p id="wellnessHistoryStatus" class="wellness-status" role="status"></p>
-            <ul id="wellnessHistory" class="wellness-history"></ul>
+            <div id="personalHistoryContent" hidden>
+                <p id="wellnessHistoryStatus" class="wellness-status" role="status"></p>
+                <ul id="wellnessHistory" class="wellness-history"></ul>
+            </div>
         </section>
 
         <section id="wellnessStaffHistory" class="wellness-panel" hidden aria-labelledby="staffHistoryTitle">
             <div class="wellness-panel-heading">
                 <div>
-                    <h2 id="staffHistoryTitle">Previous logs</h2>
+                    <h2 id="staffHistoryTitle">All logs</h2>
                     <p>Review submitted entries by date or by member name or ID.</p>
                 </div>
             </div>
             <div class="wellness-history-tabs" role="group" aria-label="Search previous wellness logs">
-                <button id="searchByDate" class="wellness-secondary" type="button" aria-pressed="true">Search by date</button>
+                <button id="searchByDate" class="wellness-secondary" type="button" aria-pressed="false">Search by date</button>
                 <button id="searchByMember" class="wellness-secondary" type="button" aria-pressed="false">Search by name or ID</button>
             </div>
-            <div id="wellnessDateSearch">
+            <div id="wellnessDateSearch" hidden>
                 <p id="wellnessDatesStatus" class="wellness-status" role="status"></p>
                 <ul id="wellnessSessionDates" class="wellness-history"></ul>
                 <div id="wellnessDateResults" hidden>
