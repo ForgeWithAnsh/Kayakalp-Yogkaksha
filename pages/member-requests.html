@@ -43,10 +43,10 @@
 
     <template id="requestCardTemplate">
         <article class="requestCard">
-            <h2 class="requestName">
-                <button class="requestDetailsButton" type="button"></button>
-            </h2>
-            <p class="requestInfo"></p>
+            <button class="requestDetailsButton" type="button">
+                <span class="request-card-avatar" aria-hidden="true"></span>
+                <span class="requestName"></span>
+            </button>
             <div class="requestActions" hidden>
                 <button class="approveButton" type="button">Approve</button>
                 <button class="rejectButton" type="button">Reject</button>
