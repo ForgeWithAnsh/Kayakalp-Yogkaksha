@@ -38,6 +38,7 @@ function initializeRequests(user) {
         const messages = {
             "not-found": "The approval service or member record could not be found. Confirm Functions are deployed and reload requests.",
             "unavailable": "The approval service is unavailable. Check that Firebase Functions are deployed and try again.",
+            "internal": "The approval function failed on the server. Check Firebase Console → Functions → setMemberApproval → Logs, and deploy the current functions code if an older version is running.",
             "permission-denied": "Only an approved Admin account can approve or reject member requests.",
             "unauthenticated": "Your sign-in expired. Sign out, sign in again as Admin, and retry.",
             "failed-precondition": "This request is no longer pending, or the member ID counter needs administrator maintenance."
