@@ -48,6 +48,17 @@ Restart the preview server after changes to `dev/server.mjs` or `dev/panel.html`
 
 ## Publishing announcement media
 
+The Storage rules used by this frontend are maintained in `.firebase-config/storage.rules`.
+After reviewing changes, deploy them explicitly to the Kayakalp project.
+
+```powershell
+firebase deploy --config .firebase-config/firebase.json --only storage --project kayakalp-yogkaksha
+```
+
+The example CORS policy in `.firebase-config/cors.json` permits browser downloads
+from the GitHub Pages origin. When updating the bucket, merge any other required
+origins into the policy before applying it.
+
 Deploy the updated Firestore and Storage rules alongside the announcement frontend. The Storage rules use Firestore to check account approval and roles. Grant the Storage rules service access to Firestore if Firebase prompts for it during deployment.
 
 The browser reads protected audio and photos via the Firebase SDK. Add a GET rule for `https://forgewithansh.github.io` to the existing CORS configuration of the `kayakalp-yogkaksha.firebasestorage.app` bucket. Keep any CORS entries already needed by other clients. Enable microphone access on the published HTTPS site or use localhost for recording tests. The mobile LAN preview over plain HTTP can display announcements but may block microphone access. [Firebase browser downloads](https://firebase.google.com/docs/storage/web/download-files#cors_configuration) · [Configure bucket CORS](https://cloud.google.com/storage/docs/using-cors)

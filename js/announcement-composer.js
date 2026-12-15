@@ -2,6 +2,7 @@ import {
     createAnnouncement, unloadAnnouncementMedia, updateAnnouncement, uploadAnnouncementMedia
 } from "./announcement-data.js";
 import { announcementTemplates, canEditAnnouncement } from "./announcement-options.js";
+import { describeFirebaseFailure } from "./firebase-errors.js";
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
@@ -250,20 +251,24 @@ export function initializeAnnouncementComposer(uid) {
         refreshControls();
         status.textContent = "Saving…";
         const uploaded = [];
+        let stage = "announcement";
         try {
             const media = { ...existingMedia };
             for (const [kind, blob] of blobs) {
+                stage = kind === "image" ? "photo upload" : "voice upload";
                 media[kind] = await uploadAnnouncementMedia(uid, kind, blob);
                 uploaded.push(media[kind]);
             }
+            stage = "announcement";
             if (editing) await updateAnnouncement(editing.id, { ...content, media });
             else await createAnnouncement({ ...content, media }, uid);
             const replaced = Object.entries(editing?.media ?? {}).filter(([kind, path]) => media[kind] !== path);
             void unloadAnnouncementMedia(replaced.map(([, path]) => path));
             reset();
-        } catch {
+        } catch (error) {
             void unloadAnnouncementMedia(uploaded);
-            status.textContent = "Could not save the announcement. Please try again.";
+            console.error("Announcement save failed", stage, error.code || "unknown");
+            status.textContent = `Could not save the ${stage}. ${describeFirebaseFailure(error)}`;
         } finally {
             saving = false;
             refreshControls();

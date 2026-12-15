@@ -1,0 +1,63 @@
+rules_version = '2';
+
+service firebase.storage {
+    match /b/{bucket}/o {
+        function approvedOwner(uid) {
+            return request.auth != null && request.auth.uid == uid
+                && firestore.get(/databases/(default)/documents/users/$(uid)).data.approvalStatus == 'approved';
+        }
+
+        function announcementViewer() {
+            return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+        }
+
+        function approvedViewer() {
+            return request.auth != null && announcementViewer().approvalStatus == 'approved';
+        }
+
+        function configuredPermission(permission) {
+            return firestore.get(/databases/(default)/documents/rolePermissions/config)
+                .data.roles[announcementViewer().role][permission] == true;
+        }
+
+        function rolePermissionEnabled(permission) {
+            return approvedViewer() && (announcementViewer().role == 'admin'
+                || (firestore.exists(/databases/(default)/documents/rolePermissions/config)
+                    ? configuredPermission(permission)
+                    : ((announcementViewer().role == 'host' && permission in ['uploadYogaVideos', 'publishAnnouncements', 'manageRoutine', 'manageMembers'])
+                        || (announcementViewer().role == 'moderator' && permission == 'manageAttendance'))));
+        }
+
+        match /announcementMedia/{uid}/{mediaId}/{kind} {
+            allow get: if approvedViewer();
+            allow create: if approvedOwner(uid) && rolePermissionEnabled('publishAnnouncements')
+                && mediaId.matches('[0-9a-f]{32}') && request.resource.size > 0
+                && ((kind == 'image' && request.resource.size <= 10 * 1024 * 1024
+                        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)'))
+                    || (kind == 'audio' && request.resource.contentType.matches('audio/(webm|ogg|mp4|aac|mpeg|wav|x-m4a)(;.*)?')));
+            allow delete: if approvedViewer() && (announcementViewer().role == 'admin'
+                || (rolePermissionEnabled('publishAnnouncements') && request.auth.uid == uid));
+        }
+
+        match /profilePhotos/{uid}/{filename} {
+            allow get: if approvedOwner(uid);
+            allow create, update: if approvedOwner(uid)
+                && request.resource.size <= 5 * 1024 * 1024
+                && request.resource.contentType.matches('image/(jpeg|png|webp)');
+            allow delete: if approvedOwner(uid);
+        }
+
+        match /asanaVideos/{asanaId}/tutorial {
+            allow get: if approvedViewer();
+            allow create: if approvedViewer()
+                && rolePermissionEnabled('uploadYogaVideos')
+                && asanaId.matches('[a-zA-Z0-9_-]{1,80}')
+                && request.resource.metadata.uploadedBy == request.auth.uid
+                && request.resource.size > 0 && request.resource.size <= 200 * 1024 * 1024
+                && request.resource.contentType.matches('video/(mp4|webm|quicktime)');
+            allow delete: if approvedViewer()
+                && (rolePermissionEnabled('manageYogaLibrary')
+                    || (rolePermissionEnabled('uploadYogaVideos') && resource.metadata.uploadedBy == request.auth.uid));
+        }
+    }
+}

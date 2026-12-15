@@ -5,6 +5,7 @@ import { deleteObject, getDownloadURL, ref, uploadBytes } from "https://www.gsta
 import { db, storage } from "./firebase.js";
 import { checkSession } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
+import { describeFirebaseFailure } from "./firebase-errors.js";
 
 const starterAsanas = [
     "Sukhasana", "Surya Namaskar", "Tadasana", "Vrikshasana", "Bhujangasana", "Vajrasana",
@@ -104,16 +105,21 @@ async function initialize(user) {
         button.disabled = true;
         status.textContent = `Uploading ${asana.name} video…`;
         const path = `asanaVideos/${asana.id}/tutorial`;
+        let stage = "video upload";
         try {
-            await uploadBytes(ref(storage, path), file, { contentType: file.type });
+            await uploadBytes(ref(storage, path), file, {
+                contentType: file.type,
+                customMetadata: { uploadedBy: user.uid }
+            });
+            stage = "video library update";
             await updateDoc(doc(db, "asanas", asana.id), { videoPath: path, uploadedBy: user.uid });
             asana.videoPath = path;
             asana.uploadedBy = user.uid;
             status.textContent = `${asana.name} video uploaded.`;
             render();
         } catch (error) {
-            console.error("Asana video upload failed", error);
-            status.textContent = "Upload failed. Check that Storage is active and the Storage rules are published.";
+            console.error("Asana video upload failed", stage, error.code || "unknown");
+            status.textContent = `Could not complete the ${stage}. ${describeFirebaseFailure(error)}`;
         } finally { button.disabled = false; fileInput.value = ""; }
     }
 
