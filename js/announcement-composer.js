@@ -9,8 +9,7 @@ export function initializeAnnouncementComposer(uid) {
     const byId = (id) => document.getElementById(id);
     const editor = byId("announcementEditor");
     const form = byId("announcementForm");
-    const title = form.elements.namedItem("title");
-    const message = form.elements.namedItem("message");
+    const draft = byId("announcementDraft");
     const heading = byId("announcementEditorTitle");
     const submit = byId("sendAnnouncementButton");
     const cancel = byId("cancelAnnouncementButton");
@@ -22,7 +21,7 @@ export function initializeAnnouncementComposer(uid) {
     const photoInput = byId("announcementPhotoInput");
     const preview = byId("announcementDraftMedia");
     const status = byId("announcementFormStatus");
-    const controls = [title, message, priorityButton, templatesButton, photos, photoInput, cancel];
+    const controls = [draft, priorityButton, templatesButton, photos, photoInput, cancel];
     const blobs = new Map();
     const urls = new Map();
     let existingMedia = {};
@@ -36,15 +35,35 @@ export function initializeAnnouncementComposer(uid) {
 
     function setPriority(value) {
         important = value;
-        priorityButton.textContent = value ? "Important" : "Normal";
+        priorityButton.setAttribute("aria-label", value ? "Important announcement" : "Normal importance");
+        priorityButton.title = value ? "Important announcement" : "Normal importance";
+        priorityButton.dataset.important = String(value);
         priorityButton.setAttribute("aria-pressed", String(value));
+    }
+
+    function setRecording(value) {
+        mic.dataset.recording = String(value);
+        mic.setAttribute("aria-label", value ? "Stop recording" : "Record voice message");
+        mic.title = value ? "Stop recording" : "Record voice message";
+    }
+
+    function setSubmitMode(isEditing) {
+        submit.setAttribute("aria-label", isEditing ? "Save announcement changes" : "Publish announcement");
+        submit.title = isEditing ? "Save announcement changes" : "Publish announcement";
+    }
+
+    function parseDraft() {
+        const value = draft.value.trim();
+        const separator = value.indexOf("\n");
+        if (separator < 0) return { title: value, message: "" };
+        return { title: value.slice(0, separator).trim(), message: value.slice(separator + 1).trim() };
     }
 
     function refreshControls() {
         submit.disabled = saving || Boolean(recorder) || waitingForMic;
         mic.disabled = saving || waitingForMic;
         for (const control of controls) control.disabled = saving;
-        cancel.hidden = !editing && !title.value && !message.value && !important && !blobs.size && !recorder && !waitingForMic;
+        cancel.hidden = !editing && !draft.value && !important && !blobs.size && !recorder && !waitingForMic;
     }
 
     function showTemplates(open) {
@@ -98,10 +117,10 @@ export function initializeAnnouncementComposer(uid) {
             recorder.stop();
         }
         recorder = undefined;
-        mic.textContent = "Mic";
+        setRecording(false);
         form.reset();
         heading.textContent = "New announcement";
-        submit.textContent = "Publish";
+        setSubmitMode(false);
         editing = undefined;
         existingMedia = {};
         blobs.clear();
@@ -114,18 +133,17 @@ export function initializeAnnouncementComposer(uid) {
 
     function edit(announcement) {
         if (saving || recorder || waitingForMic || !canEditAnnouncement(announcement, uid)) return;
-        if ((title.value || message.value || blobs.size) && !window.confirm("Discard the current draft?")) return;
+        if ((draft.value || blobs.size) && !window.confirm("Discard the current draft?")) return;
         reset();
         editing = announcement;
-        title.value = announcement.title;
-        message.value = announcement.message;
+        draft.value = `${announcement.title}\n${announcement.message}`.trimEnd();
         existingMedia = { ...announcement.media };
         setPriority(Boolean(announcement.important));
         heading.textContent = "Edit announcement";
-        submit.textContent = "Save changes";
+        setSubmitMode(true);
         renderDraftMedia();
         refreshControls();
-        title.focus();
+        draft.focus();
     }
 
     for (const [templateTitle, text] of announcementTemplates) {
@@ -134,12 +152,11 @@ export function initializeAnnouncementComposer(uid) {
         button.textContent = templateTitle;
         button.addEventListener("click", () => {
             if (saving) return;
-            if ((title.value || message.value) && !window.confirm("Replace the draft title and message with this template?")) return;
-            title.value = templateTitle;
-            message.value = text;
+            if (draft.value && !window.confirm("Replace the current draft with this template?")) return;
+            draft.value = `${templateTitle}\n${text}`;
             showTemplates(false);
             refreshControls();
-            message.focus();
+            draft.focus();
         });
         templates.append(button);
     }
@@ -186,7 +203,7 @@ export function initializeAnnouncementComposer(uid) {
                 const type = (capture.mimeType || chunks[0]?.type || "audio/webm").split(";")[0].replace(/^video\//, "audio/");
                 if (chunks.length) blobs.set("audio", new Blob(chunks, { type }));
                 recorder = undefined;
-                mic.textContent = "Mic";
+                setRecording(false);
                 status.textContent = chunks.length ? "" : "No audio was recorded.";
                 renderDraftMedia();
                 refreshControls();
@@ -194,13 +211,13 @@ export function initializeAnnouncementComposer(uid) {
             capture.onerror = () => {
                 stream.getTracks().forEach((track) => track.stop());
                 recorder = undefined;
-                mic.textContent = "Mic";
+                setRecording(false);
                 status.textContent = "Could not finish recording. Try again.";
                 refreshControls();
             };
             capture.start(1000);
             recorder = capture;
-            mic.textContent = "Stop recording";
+            setRecording(true);
             status.textContent = "Recording…";
         } catch {
             stream?.getTracks().forEach((track) => track.stop());
@@ -219,7 +236,11 @@ export function initializeAnnouncementComposer(uid) {
             return;
         }
 
-        const content = { title: title.value.trim(), message: message.value.trim(), important };
+        const content = { ...parseDraft(), important };
+        if (content.title.length > 120 || content.message.length > 2000) {
+            status.textContent = "Keep the title under 120 characters and the announcement under 2,000 characters.";
+            return;
+        }
         if (!content.title || (!content.message && !blobs.size && !Object.keys(existingMedia).length)) {
             status.textContent = "Enter a title and add a message, photo, or recording.";
             return;

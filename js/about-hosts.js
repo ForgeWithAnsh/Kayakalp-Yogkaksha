@@ -37,6 +37,7 @@ function initializeHosts(user) {
     const add = byId("addBioButton");
     const save = byId("saveBioButton");
     const cancel = byId("cancelBioButton");
+    const deleteEdited = byId("deleteEditedHost");
     const isAdmin = user.role === "admin";
     const canPublish = isAdmin || user.role === "host";
     const owner = hostProfileOwnerKey(user);
@@ -49,6 +50,7 @@ function initializeHosts(user) {
     let initialExperience = 0;
     let saving = false;
     let moving = false;
+    let draggedHostId = null;
     let preparingPhoto = false;
     let photoRequest = 0;
     let loadVersion = 0;
@@ -71,6 +73,7 @@ function initializeHosts(user) {
         form.reset();
         const today = getSessionDate();
         editorTitle.textContent = host ? "Edit host profile" : "Add host profile";
+        deleteEdited.hidden = !host;
         hostName.value = host?.name ?? user.fullName ?? "";
         hostLocation.value = host?.location ?? user.park ?? "";
         hostAge.value = host ? (host.age ?? "") : (ageOnDate(user.dob, today) ?? "");
@@ -100,19 +103,55 @@ function initializeHosts(user) {
         const own = canPublish && host.id === owner;
         const edit = card.querySelector(".edit-host");
         const remove = card.querySelector(".delete-host");
-        const up = card.querySelector(".move-host-up");
-        const down = card.querySelector(".move-host-down");
+        const dragHandle = card.querySelector(".host-drag-handle");
         edit.hidden = !own;
-        remove.hidden = !own && !isAdmin;
-        up.hidden = down.hidden = !isAdmin || count < 2;
+        remove.hidden = own || !isAdmin;
+        dragHandle.hidden = !isAdmin;
         card.querySelector(".host-actions").hidden = !own && !isAdmin;
         remove.disabled = removing.has(host.id);
-        up.disabled = moving || index === 0;
-        down.disabled = moving || index === count - 1;
+        card.dataset.hostId = host.id;
+        dragHandle.disabled = moving || count < 2;
+        dragHandle.draggable = isAdmin && count > 1;
         edit.addEventListener("click", () => openEditor(host));
         remove.addEventListener("click", () => void removeHost(host));
-        up.addEventListener("click", () => void moveHost(host.id, -1));
-        down.addEventListener("click", () => void moveHost(host.id, 1));
+        dragHandle.addEventListener("dragstart", (event) => {
+            if (!isAdmin || moving) { event.preventDefault(); return; }
+            draggedHostId = host.id;
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", host.id);
+            card.classList.add("is-dragging");
+        });
+        dragHandle.addEventListener("dragend", () => {
+            card.classList.remove("is-dragging");
+            if (draggedHostId) void persistDraggedOrder();
+        });
+
+        let holdTimer;
+        let touchDragging = false;
+        dragHandle.addEventListener("pointerdown", (event) => {
+            if (!isAdmin || event.pointerType !== "touch" || moving) return;
+            holdTimer = window.setTimeout(() => {
+                touchDragging = true;
+                draggedHostId = host.id;
+                card.classList.add("is-dragging");
+                dragHandle.setPointerCapture(event.pointerId);
+                status.textContent = "Moving profile. Drag it to a new position and release.";
+            }, 350);
+        });
+        dragHandle.addEventListener("pointermove", (event) => {
+            if (!touchDragging) return;
+            event.preventDefault();
+            placeCardAtPoint(event.clientX, event.clientY, host.id);
+        });
+        const finishTouchDrag = () => {
+            window.clearTimeout(holdTimer);
+            if (!touchDragging) return;
+            touchDragging = false;
+            card.classList.remove("is-dragging");
+            void persistDraggedOrder();
+        };
+        dragHandle.addEventListener("pointerup", finishTouchDrag);
+        dragHandle.addEventListener("pointercancel", finishTouchDrag);
         return card;
     }
 
@@ -127,32 +166,48 @@ function initializeHosts(user) {
     async function loadHosts() {
         const version = ++loadVersion;
         try {
-            const [snapshot, ordering] = await Promise.all([getDocs(hosts), getDoc(orderRef)]);
+            const [snapshot, ordering] = await Promise.all([
+                getDocs(hosts),
+                getDoc(orderRef).catch((error) => {
+                    console.error("Could not load host ordering", error);
+                    return null;
+                })
+            ]);
             if (version !== loadVersion) return;
             profiles = snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id }))
                 .filter(({ name }) => typeof name === "string" && name.trim());
-            order = ordering.data()?.hostIds ?? [];
+            order = ordering?.data()?.hostIds ?? [];
             renderHosts();
-        } catch {
-            if (version === loadVersion) status.textContent = "Could not load the host profiles. Reload the page to try again.";
+        } catch (error) {
+            console.error("Could not load host profiles", error);
+            if (version === loadVersion) status.textContent = `Could not load the host profiles${error.code ? ` (${error.code})` : ""}. Reload the page to try again.`;
         }
     }
 
-    async function moveHost(id, direction) {
-        if (!isAdmin || moving) return;
+    function placeCardAtPoint(x, y, id) {
+        const target = document.elementFromPoint(x, y)?.closest("#hostsList .host-card");
+        if (!target || target.dataset.hostId === id) return;
+        const dragged = [...list.children].find((card) => card.dataset.hostId === id);
+        if (!dragged) return;
+        const bounds = target.getBoundingClientRect();
+        list.insertBefore(dragged, y < bounds.top + bounds.height / 2 ? target : target.nextSibling);
+    }
+
+    list.addEventListener("dragover", (event) => {
+        if (!isAdmin || !draggedHostId) return;
+        event.preventDefault();
+        placeCardAtPoint(event.clientX, event.clientY, draggedHostId);
+    });
+
+    async function persistDraggedOrder() {
+        if (!isAdmin || moving || !draggedHostId) return;
+        const ids = [...list.children].map((card) => card.dataset.hostId).filter(Boolean);
+        draggedHostId = null;
         moving = true;
-        renderHosts();
+        status.textContent = "Saving host profile order…";
         try {
-            order = await runTransaction(db, async (transaction) => {
-                const prior = (await transaction.get(orderRef)).data()?.hostIds ?? [];
-                const ids = sortHosts(profiles, prior).map((host) => host.id);
-                const from = ids.indexOf(id);
-                const to = from + direction;
-                if (from === -1 || to < 0 || to >= ids.length) return prior;
-                [ids[from], ids[to]] = [ids[to], ids[from]];
-                transaction.set(orderRef, { hostIds: ids });
-                return ids;
-            });
+            await runTransaction(db, (transaction) => transaction.set(orderRef, { hostIds: ids }));
+            order = ids;
         } catch {
             moving = false;
             renderHosts();
@@ -171,6 +226,7 @@ function initializeHosts(user) {
         renderHosts();
         try {
             await deleteDoc(doc(db, "hosts", host.id));
+            if (editing?.id === host.id) editor.close();
             await loadHosts();
         } catch {
             failed = true;
@@ -218,6 +274,7 @@ function initializeHosts(user) {
     }
 
     add.addEventListener("click", () => openEditor());
+    deleteEdited.addEventListener("click", () => { if (editing) void removeHost(editing); });
     cancel.addEventListener("click", () => editor.close());
     editor.addEventListener("cancel", (event) => { if (saving) event.preventDefault(); });
     editor.addEventListener("close", () => { photoRequest++; preparingPhoto = false; });

@@ -92,8 +92,17 @@ function initializeAnnouncements(user) {
     const template = document.getElementById("announcementCardTemplate");
     const status = document.getElementById("announcementStatus");
     const uid = announcementViewerKey(user);
-    const canPublish = user.canPublishAnnouncements === true;
-    const composer = canPublish ? initializeAnnouncementComposer(uid) : null;
+    let canPublish = user.canPublishAnnouncements === true;
+    let composer = null;
+    if (canPublish) {
+        try {
+            composer = initializeAnnouncementComposer(uid);
+        } catch (error) {
+            console.error("Could not initialize announcement composer", error);
+            document.getElementById("announcementEditor").hidden = true;
+            canPublish = false;
+        }
+    }
     const openPinEditor = canPublish ? createPinEditor() : null;
     const dateFormat = new Intl.DateTimeFormat("en-IN", {
         dateStyle: "medium", timeStyle: "short", timeZone: SESSION_TIME_ZONE

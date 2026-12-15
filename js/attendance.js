@@ -19,7 +19,6 @@ const date = byId("attendance-date");
 const locationSelect = byId("attendance-location");
 const refreshButton = byId("refresh-attendance");
 const summary = byId("attendance-totals");
-const sessionCard = byId("session-status-card");
 const list = byId("attendance-members");
 const empty = byId("attendance-empty");
 const pagination = byId("attendance-pagination");
@@ -78,8 +77,6 @@ function renderSummary(rows) {
         counts[Object.hasOwn(counts, status) ? status : "unmarked"]++;
     }
 
-    byId("session-status-title").textContent = "Manual attendance";
-    byId("session-status-message").textContent = "Unmarked members stay unmarked until staff save a result.";
     for (const [status, count] of Object.entries(counts)) {
         byId(`attendance-${status}`).textContent = count;
     }
@@ -146,7 +143,6 @@ function openAttendance(user) {
         refreshButton.disabled = loading || editing;
         markButton.hidden = editing || !canMark;
         summary.hidden = !loaded;
-        sessionCard.hidden = !loaded;
         editBar.hidden = !editing;
         cancelButton.disabled = saving;
         bulkAttendance.disabled = saving || !canMark;
