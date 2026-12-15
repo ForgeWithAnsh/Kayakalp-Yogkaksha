@@ -63,7 +63,7 @@ function initializeHosts(user) {
     }
 
     function openEditor(host) {
-        if (!canPublish || saving || (host && host.id !== owner)) return;
+        if (!canPublish || saving || (host && host.id !== owner && !isAdmin)) return;
         if (host && removing.has(host.id)) return;
         if (!host && profiles.some(({ id }) => id === owner)) return;
 
@@ -81,7 +81,7 @@ function initializeHosts(user) {
         hostYears.value = Math.floor(initialExperience / 12);
         hostMonths.value = initialExperience % 12;
         hostIntroduction.value = host?.introduction ?? "";
-        photoDataUrl = host?.photoDataUrl ?? user.photoDataUrl;
+        photoDataUrl = host ? host.photoDataUrl : user.photoDataUrl;
         renderProfilePhoto(photoPreview, hostName.value, photoDataUrl);
         formStatus.textContent = "";
         updateEditorControls();
@@ -104,7 +104,7 @@ function initializeHosts(user) {
         const edit = card.querySelector(".edit-host");
         const remove = card.querySelector(".delete-host");
         const dragHandle = card.querySelector(".host-drag-handle");
-        edit.hidden = !own;
+        edit.hidden = !own && !isAdmin;
         remove.hidden = own || !isAdmin;
         dragHandle.hidden = !isAdmin;
         card.querySelector(".host-actions").hidden = !own && !isAdmin;
@@ -262,7 +262,7 @@ function initializeHosts(user) {
         updateEditorControls();
         formStatus.textContent = "Saving…";
         try {
-            await setDoc(doc(db, "hosts", owner), host);
+            await setDoc(doc(db, "hosts", editing?.id ?? owner), host);
             editor.close();
             await loadHosts();
         } catch {

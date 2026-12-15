@@ -1,24 +1,16 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en">
 <head>
-
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1">
-
-    <title>Issue Center | Patanjali Kayakalp Yogkaksha</title>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f6ef">
+    <title>Report an Issue | Patanjali Kayakalp Yogkaksha</title>
     <link rel="stylesheet" href="../css/style.css">
-    <link rel="stylesheet" href="../css/report-bug.css">
-
     <link rel="stylesheet" href="../css/access.css">
-    <script type="module" src="../js/page-access.js"></script>
     <link rel="stylesheet" href="../css/theme.css">
+    <link rel="stylesheet" href="../css/report-bug.css">
+    <script type="module" src="../js/page-access.js"></script>
 </head>
-
 <body data-access="approved">
     <section class="access-status" aria-label="Account access">
         <p role="status">Loading your account…</p>
@@ -27,174 +19,70 @@
             <button type="button" data-sign-out>Sign out</button>
         </div>
     </section>
-
-    <!-- Background -->
-
-    <div class="background paper-background"></div>
-
-    <div class="report-content">
-
-        <!-- Header -->
-
+    <div class="background paper-background" aria-hidden="true"></div>
+    <main class="report-content">
         <header class="report-header">
-
-            <button
-                class="back-button"
-                id="backButton">
-
-                ←
-
-            </button>
-
-            <h1 id="reportPageTitle">Report an Issue</h1>
-
+            <a class="report-back" href="../index.html" aria-label="Back to home">←</a>
+            <div>
+                <h1>Report an Issue</h1>
+                <p>Tell us what happened so we can help.</p>
+            </div>
         </header>
-
-        <section id="issueReportForm" hidden aria-label="Submit an issue report">
-            <div class="report-card">
-
-            <!-- Issue Title -->
-
-            <label>
-
-                Issue Title
-
-            </label>
-
-            <input
-                type="text"
-                id="issueTitle" maxlength="120"
-                placeholder="Short title">
-
-
-            <!-- Category -->
-
-            <label>
-
-                Category
-
-            </label>
-
-            <select id="issueCategory">
-
-                <option selected disabled>
-
-                    Select Category
-
-                </option>
-
-                <option>
-
-                    UI Bug
-
-                </option>
-
-                <option>
-
-                    Feature Not Working
-
-                </option>
-
-                <option>
-
-                    Performance Issue
-
-                </option>
-
-                <option>
-
-                    Crash
-
-                </option>
-
-                <option>
-
-                    Feature Request
-
-                </option>
-
-                <option>
-
-                    Other
-
-                </option>
-
-            </select>
-
-
-            <!-- Description -->
-
-            <label>
-
-                Describe the Issue
-
-            </label>
-
-            <textarea
-                id="issueDescription" maxlength="3000"
-                rows="6"
-                placeholder="Describe the issue in detail..."></textarea>
-
-
-            <!-- Device -->
-
-            <label>
-
-                Device (Optional)
-
-            </label>
-
-            <input
-                type="text"
-                id="device" maxlength="200"
-                placeholder="e.g. Redmi Note 13">
-
-            <div class="screenshot-field">
-                <label class="screenshot-label" for="issueScreenshot">Screenshot (Optional)</label>
-                <div class="screenshot-picker">
-                    <input id="issueScreenshot" class="screenshot-file-input" type="file" accept="image/jpeg,image/png,image/webp">
-                    <label class="screenshot-picker-button" for="issueScreenshot">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M5 14.5v4A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-4"/></svg>
-                        <span>Choose screenshot</span>
+        <section class="report-panel" aria-labelledby="reportFormTitle">
+            <h2 id="reportFormTitle">New report</h2>
+            <form id="issueReportForm">
+                <div class="report-form-row">
+                    <label class="report-field" for="issueTitle">Issue title
+                        <input id="issueTitle" type="text" maxlength="120" placeholder="Short title" required>
                     </label>
-                    <span id="screenshotFileName" class="screenshot-file-name">No screenshot selected</span>
+                    <label class="report-field" for="issueCategory">Category
+                        <select id="issueCategory" required>
+                            <option value="" selected disabled>Choose a category</option>
+                            <option>UI Bug</option>
+                            <option>Feature Not Working</option>
+                            <option>Performance Issue</option>
+                            <option>Crash</option>
+                            <option>Feature Request</option>
+                            <option>Other</option>
+                        </select>
+                    </label>
                 </div>
-                <p id="screenshotStatus" class="screenshot-status" role="status">Add a screenshot to help explain the issue.</p>
-                <img id="screenshotPreview" class="screenshot-preview" alt="Screenshot preview" hidden>
-            </div>
-
-
-            </div>
-
-            <button class="submit-button" id="submitButton" type="button">Send Report</button>
+                <label class="report-field" for="issueDescription">Description
+                    <textarea id="issueDescription" maxlength="3000" rows="5" placeholder="What happened? Include the steps that led to it." required></textarea>
+                </label>
+                <label class="report-field" for="device"><span>Device <span class="report-optional">Optional</span></span>
+                    <input id="device" type="text" maxlength="200" placeholder="e.g. Redmi Note 13 or Windows Chrome">
+                </label>
+                <div class="report-screenshot">
+                    <span class="report-field-title">Screenshot <span class="report-optional">Optional</span></span>
+                    <div class="report-file-row">
+                        <label class="report-file-picker" for="issueScreenshot">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg>
+                            Choose screenshot
+                            <input id="issueScreenshot" type="file" accept="image/jpeg,image/png,image/webp">
+                        </label>
+                        <button id="removeScreenshot" class="report-secondary" type="button" hidden>Remove</button>
+                    </div>
+                    <p id="screenshotStatus" class="report-help" role="status">JPG, PNG or WebP, up to 10 MB.</p>
+                    <img id="screenshotPreview" class="report-preview" alt="Selected screenshot" hidden>
+                </div>
+                <p id="reportFormStatus" class="report-feedback" role="status"></p>
+                <button id="submitButton" class="report-primary" type="submit" disabled>Send report</button>
+            </form>
         </section>
-
-        <section id="myReportsSection" class="report-history" hidden aria-labelledby="myReportsTitle">
+        <section id="myReportsSection" class="report-panel" aria-labelledby="myReportsTitle">
             <h2 id="myReportsTitle">My issue reports</h2>
-            <p id="myReportsStatus" class="report-list-status" role="status">Loading your reports…</p>
+            <p id="myReportsStatus" class="report-help" role="status">Loading your reports…</p>
+            <button id="retryMyReports" class="report-secondary" type="button" hidden>Try again</button>
             <div id="myReportsList" class="report-list"></div>
         </section>
-
-        <section id="adminIssuesSection" class="report-history" hidden aria-labelledby="adminIssuesTitle">
+        <section id="adminIssuesSection" class="report-panel" hidden aria-labelledby="adminIssuesTitle">
             <h2 id="adminIssuesTitle">Submitted issue reports</h2>
-            <p id="adminIssuesStatus" class="report-list-status" role="status">Loading reports…</p>
+            <p id="adminIssuesStatus" class="report-help" role="status">Loading reports…</p>
+            <button id="retryAdminIssues" class="report-secondary" type="button" hidden>Try again</button>
             <div id="adminIssuesList" class="report-list"></div>
         </section>
-
-    </div>
-    
-    <div class="popup-overlay" id="messagePopupOverlay">
-        <section class="popup" role="dialog" aria-modal="true" aria-labelledby="popupTitle">
-            <div id="popupIcon" aria-hidden="true"></div>
-            <h2 id="popupTitle"></h2>
-            <p id="popupMessage"></p>
-            <button id="popupButton" type="button">OK</button>
-        </section>
-    </div>
-
-
+    </main>
     <script type="module" src="../js/report-bug.js"></script>
-
 </body>
-
 </html>

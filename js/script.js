@@ -10,7 +10,8 @@ import {
     db
 } from "./firebase.js";
 import { getSessionDate, getSessionHour, SESSION_TIME_ZONE } from "./date.js";
-import { getMonthlyClassStats, getRecordedAttendanceCounts } from "./app-data.js";
+import { getMonthlyClassStats } from "./app-data.js";
+import { getAttendanceStatus } from "./attendance-model.js";
 import { initializeProgress } from "./progress.js";
 import { announcementViewerKey, subscribeToAnnouncementReads, subscribeToAnnouncements } from "./announcement-data.js";
 import { getUnreadPriority } from "./announcement-options.js";
@@ -90,6 +91,34 @@ function showGreeting(user) {
     const date = byId("homeDate");
     date.dateTime = getSessionDate(now);
     date.textContent = dayFormatter.format(now);
+}
+
+function watchHomeGreeting(user) {
+    const heading = byId("cardTitle");
+    return onSnapshot(doc(db, "siteSettings", "greeting"), (snapshot) => {
+        const settings = snapshot.data();
+        showGreeting(user);
+        heading.removeAttribute("style");
+        if (!settings) return;
+        const name = (user.fullName?.trim() || "Yoga member").split(/\s+/)[0];
+        const greeting = getGreeting(getSessionHour());
+        const text = (settings.text || "{greeting}, {name}").replaceAll("{name}", name).replaceAll("{greeting}", greeting);
+        if (settings.mode === "image" && settings.imageDataUrl?.startsWith("data:image/jpeg;base64,")) {
+            const image = document.createElement("img");
+            image.src = settings.imageDataUrl;
+            image.alt = text;
+            image.className = "home-greeting-image";
+            heading.replaceChildren(image);
+            return;
+        }
+        heading.textContent = text;
+        const fonts = { serif: "var(--yoga-serif)", sans: "var(--yoga-sans)", rounded: "ui-rounded, system-ui, sans-serif" };
+        if (fonts[settings.fontFamily]) heading.style.fontFamily = fonts[settings.fontFamily];
+        if (/^#[0-9a-f]{6}$/i.test(settings.color || "")) heading.style.color = settings.color;
+        if (Number.isInteger(settings.fontSize) && settings.fontSize >= 22 && settings.fontSize <= 64) {
+            heading.style.fontSize = `clamp(22px, 5.4vw, ${settings.fontSize}px)`;
+        }
+    }, (error) => console.warn("Could not load home greeting", error));
 }
 
 async function initializeBrandPhoto(user) {
@@ -188,15 +217,76 @@ async function loadDashboard(user) {
     if (pending?.status === "fulfilled") byId("pendingRequestCount").textContent = pending.value;
 }
 
-async function loadDashboardAttendance() {
-    const [attendance, month] = await Promise.allSettled([
-        getRecordedAttendanceCounts(getSessionDate()),
-        getMonthlyClassStats()
-    ]);
-    byId("dashboardTotalPresent").textContent = attendance.value?.present ?? "—";
-    byId("dashboardAbsent").textContent = attendance.value?.absent ?? "—";
-    byId("monthClasses").textContent = month.value?.classes ?? "—";
-    byId("monthAttendance").textContent = month.value?.percentage ?? "—";
+function watchDashboardAttendance(user) {
+    const status = byId("dashboardAttendanceStatus");
+    const retry = byId("retryDashboardAttendance");
+    let stop;
+    let timer;
+    let day;
+    let monthRequest = 0;
+
+    async function refreshMonth() {
+        const request = ++monthRequest;
+        try {
+            const month = await getMonthlyClassStats();
+            if (request !== monthRequest) return;
+            byId("monthClasses").textContent = month.classes ?? "—";
+            byId("monthAttendance").textContent = month.percentage ?? "—";
+        } catch {
+            if (request !== monthRequest) return;
+            byId("monthClasses").textContent = "—";
+            byId("monthAttendance").textContent = "—";
+        }
+    }
+
+    function connect() {
+        stop?.();
+        clearTimeout(timer);
+        day = getSessionDate();
+        retry.hidden = true;
+        status.textContent = "Loading attendance…";
+        byId("dashboardTotalPresent").textContent = "—";
+        byId("dashboardAbsent").textContent = "—";
+        void refreshMonth();
+        if (user.role !== "admin" && !user.park) {
+            status.textContent = "No location is assigned to this account.";
+            return;
+        }
+        const records = collection(db, "sessions", day, "attendance");
+        const source = user.role === "admin" ? records : query(records, where("park", "==", user.park));
+        stop = onSnapshot(source, (snapshot) => {
+            const counts = { present: 0, absent: 0 };
+            for (const entry of snapshot.docs) {
+                const result = getAttendanceStatus(entry.data());
+                if (Object.hasOwn(counts, result)) counts[result]++;
+            }
+            byId("dashboardTotalPresent").textContent = counts.present;
+            byId("dashboardAbsent").textContent = counts.absent;
+            status.textContent = counts.present + counts.absent ? "" : "No attendance recorded yet.";
+            retry.hidden = true;
+            void refreshMonth();
+        }, (error) => {
+            console.warn("Could not load dashboard attendance", error);
+            status.textContent = "Could not load today’s attendance.";
+            retry.hidden = false;
+        });
+        const midnight = new Date(day + "T00:00:00+05:30").getTime() + 86400000;
+        timer = setTimeout(connect, Math.max(1000, midnight - Date.now() + 1000));
+    }
+
+    function checkDay() {
+        if (!document.hidden && day !== getSessionDate()) connect();
+    }
+    retry.addEventListener("click", connect);
+    document.addEventListener("visibilitychange", checkDay);
+    connect();
+    return () => {
+        stop?.();
+        clearTimeout(timer);
+        retry.removeEventListener("click", connect);
+        document.removeEventListener("visibilitychange", checkDay);
+        monthRequest++;
+    };
 }
 
 async function initializeHome() {
@@ -222,10 +312,12 @@ async function initializeHome() {
 
     setupNavigation();
     showGreeting(user);
+    const stopHomeGreeting = watchHomeGreeting(user);
     const stopWellnessSession = watchHomeWellnessSession();
+    let stopDashboardAttendance;
     if (dashboard) {
         void loadDashboard(user);
-        void loadDashboardAttendance();
+        stopDashboardAttendance = watchDashboardAttendance(user);
     }
     const stopAnnouncements = watchAnnouncementBell(user);
     if (user.role !== "visitor") initializeProgress(user);
@@ -234,6 +326,8 @@ async function initializeHome() {
         if (!event.persisted) {
             stopAnnouncements?.();
             stopWellnessSession?.();
+            stopHomeGreeting?.();
+            stopDashboardAttendance?.();
         }
     });
 }

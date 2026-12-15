@@ -1,0 +1,549 @@
+rules_version = '2';
+
+service cloud.firestore {
+    match /databases/{database}/documents {
+        function signedIn() {
+            return request.auth != null;
+        }
+
+        function isOwner(uid) {
+            return signedIn() && request.auth.uid == uid;
+        }
+
+        function viewer() {
+            return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+        }
+
+        function isApproved() {
+            return signedIn() && viewer().approvalStatus == 'approved';
+        }
+
+        function hasRole(roles) {
+            return isApproved() && viewer().role in roles;
+        }
+
+        function defaultRolePermission(role, permission) {
+            return role == 'admin'
+                || (permission == 'submitWellness' && role in ['host', 'moderator', 'member'])
+                || (role == 'host' && permission in ['manageRoutine', 'uploadYogaVideos', 'manageAttendance', 'manageWellness', 'publishAnnouncements', 'manageMembers'])
+                || (role == 'moderator' && permission == 'manageAttendance');
+        }
+
+        function rolePermissionEnabled(permission) {
+            let config = /databases/$(database)/documents/rolePermissions/config;
+            return isApproved() && (viewer().role == 'admin' || (exists(config)
+                ? get(config).data.roles.get(viewer().role, {}).get(permission, defaultRolePermission(viewer().role, permission)) == true
+                : defaultRolePermission(viewer().role, permission)));
+        }
+
+        function isManager() {
+            return hasRole(['admin', 'host']);
+        }
+
+        function textBetween(value, minimum, maximum) {
+            return value is string && value.size() >= minimum && value.size() <= maximum;
+        }
+
+        function optionalText(data, field, maximum) {
+            return textBetween(data.get(field, ''), 0, maximum);
+        }
+
+        function validProfile(data) {
+            return textBetween(data.fullName, 1, 100)
+                && textBetween(data.phone, 1, 20)
+                && textBetween(data.gender, 1, 40)
+                && data.dob is string && data.dob.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                && optionalText(data, 'address', 500);
+        }
+
+        function validRegistration(data) {
+            return data.keys().hasOnly([
+                    'fullName', 'dob', 'gender', 'phone', 'email', 'address', 'park',
+                    'health', 'role', 'approvalStatus', 'createdAt', 'photoDataUrl'
+                ])
+                && validProfile(data)
+                && textBetween(data.park, 1, 100)
+                && optionalText(data, 'health', 500)
+                && validProfilePhoto(data)
+                && data.email == request.auth.token.email
+                && data.role == 'member'
+                && data.approvalStatus == 'pending'
+                && data.createdAt == request.time;
+        }
+
+        function validProfilePhoto(data) {
+            return !('photoDataUrl' in data) || (
+                textBetween(data.photoDataUrl, 24, 48000)
+                && data.photoDataUrl.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*')
+            );
+        }
+
+        function validProfileEdit(before, after) {
+            let changed = after.diff(before).affectedKeys();
+            return changed.hasOnly(['fullName', 'dob', 'gender', 'phone', 'address', 'photoDataUrl'])
+                && (!changed.hasAny(['photoDataUrl']) || validProfilePhoto(after))
+                && (!changed.hasAny(['fullName']) || textBetween(after.fullName, 1, 100))
+                && (!changed.hasAny(['phone']) || textBetween(after.phone, 1, 20))
+                && (!changed.hasAny(['gender']) || textBetween(after.gender, 1, 40))
+                && (!changed.hasAny(['dob']) || (after.dob is string
+                    && after.dob.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')))
+                && (!changed.hasAny(['address']) || optionalText(after, 'address', 500));
+        }
+
+        match /users/{uid} {
+            allow get: if isOwner(uid) || hasRole(['admin'])
+                || (rolePermissionEnabled('manageMembers') && resource.data.approvalStatus == 'approved');
+            allow list: if hasRole(['admin'])
+                || (rolePermissionEnabled('manageMembers') && resource.data.approvalStatus == 'approved')
+                || (rolePermissionEnabled('manageMembers') && viewer().role == 'host'
+                    && resource.data.park == viewer().park);
+            allow create: if isOwner(uid) && validRegistration(request.resource.data);
+            allow update: if isOwner(uid) && isApproved()
+                && validProfileEdit(resource.data, request.resource.data);
+            allow update: if resource.data.approvalStatus == 'approved'
+                && request.resource.data.approvalStatus == 'approved'
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+                && ((hasRole(['admin'])
+                        && resource.data.role in ['member', 'moderator', 'host']
+                        && request.resource.data.role in ['member', 'moderator', 'host'])
+                    || (rolePermissionEnabled('manageMembers')
+                        && viewer().role == 'host'
+                        && resource.data.park == viewer().park
+                        && resource.data.role in ['member', 'moderator']
+                        && request.resource.data.role in ['member', 'moderator']));
+        }
+
+        function canManageRosterPark(park) {
+            return isApproved()
+                && (rolePermissionEnabled('manageAttendance') || rolePermissionEnabled('manageWellness'))
+                && (viewer().role == 'admin'
+                    || (park is string && park.size() > 0 && viewer().park == park));
+        }
+
+        match /attendanceRoster/{uid} {
+            allow get, list: if resource.data.approvalStatus == 'approved'
+                && canManageRosterPark(resource.data.park);
+        }
+
+        function padDayPart(value) {
+            return value < 10 ? '0' + string(value) : string(value);
+        }
+
+        function sessionDate() {
+            let ist = request.time + duration.value(330, 'm');
+            return string(ist.year()) + '-' + padDayPart(ist.month()) + '-' + padDayPart(ist.day());
+        }
+
+        function canReadAttendanceAt(park, date) {
+            return rolePermissionEnabled('manageAttendance')
+                && (viewer().role == 'admin'
+                    || (park is string && park.size() > 0 && viewer().park == park
+                        && (viewer().role == 'host' || (viewer().role == 'moderator' && date == sessionDate()))));
+        }
+
+        function canManageAttendanceAt(park, date) {
+            return rolePermissionEnabled('manageAttendance')
+                && (viewer().role == 'admin'
+                    || (park is string && park.size() > 0 && viewer().park == park && date == sessionDate()));
+        }
+
+        function wellnessManagerCanAccess(uid) {
+            let target = /databases/$(database)/documents/users/$(uid);
+            return rolePermissionEnabled('manageWellness')
+                && (viewer().role == 'admin'
+                    || (viewer().park is string && exists(target)
+                        && get(target).data.approvalStatus == 'approved'
+                        && get(target).data.park == viewer().park));
+        }
+
+        function wellnessManagerCanEdit(uid, date) {
+            return rolePermissionEnabled('manageWellness')
+                && (viewer().role == 'admin'
+                    || (date == sessionDate() && wellnessManagerCanAccess(uid)));
+        }
+
+        function wellnessSessionPath(sessionId) {
+            return /databases/$(database)/documents/wellnessSessions/$(sessionId);
+        }
+
+        function wellnessEditIsOpen(uid, date, sessionId) {
+            let sessionPath = wellnessSessionPath(sessionId);
+            let memberPath = /databases/$(database)/documents/users/$(uid);
+            let accessPath = /databases/$(database)/documents/wellnessSessions/$(sessionId)/memberEditAccess/$(uid);
+            let targetPark = get(memberPath).data.park;
+            return exists(sessionPath) && exists(accessPath)
+                && get(sessionPath).data.date == date
+                && get(accessPath).data.uid == uid
+                && get(accessPath).data.park == targetPark
+                && get(accessPath).data.editOpen == true
+                && (viewer().role == 'admin'
+                    || (rolePermissionEnabled('manageWellness') && date == sessionDate()
+                        && targetPark is string && targetPark.size() > 0
+                        && viewer().park == targetPark));
+        }
+
+        function wellnessSessionOpen(sessionId) {
+            let path = wellnessSessionPath(sessionId);
+            return exists(path) && get(path).data.status == 'open';
+        }
+
+        function sessionHasField(sessionId, field) {
+            let path = wellnessSessionPath(sessionId);
+            return exists(path) && field in get(path).data.fields;
+        }
+
+        function canReadWellness(uid) {
+            return isApproved() && (isOwner(uid) || wellnessManagerCanAccess(uid));
+        }
+
+        function canWriteWellness(uid, date, sessionId) {
+            return isApproved() && (wellnessSessionOpen(sessionId) || wellnessEditIsOpen(uid, date, sessionId)) && (
+                (isOwner(uid) && rolePermissionEnabled('submitWellness')
+                    && ((date == sessionDate() && wellnessSessionOpen(sessionId)
+                            && !exists(/databases/$(database)/documents/wellnessLogs/$(uid)/days/$(sessionId)))
+                        || wellnessEditIsOpen(uid, date, sessionId)))
+                || (wellnessManagerCanEdit(uid, date) && wellnessEditIsOpen(uid, date, sessionId))
+            );
+        }
+
+        function wellnessEvidencePath(uid, sessionId) {
+            return /databases/$(database)/documents/wellnessLogs/$(uid)/days/$(sessionId)/evidence/running;
+        }
+
+        function validWellnessEntry(uid, date, sessionId, data) {
+            let count = data.suryaNamaskarCount;
+            let weight = data.weightKg;
+            let minutes = data.runningDurationMinutes;
+            let distance = data.runningDistanceKm;
+            return data.keys().hasOnly([
+                    'uid', 'date', 'sessionId', 'suryaNamaskarCount', 'weightKg', 'runningDurationMinutes',
+                    'runningDistanceKm', 'runningScreenshotAvailable', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'
+                ])
+                && data.keys().hasAll([
+                    'uid', 'date', 'sessionId', 'suryaNamaskarCount', 'weightKg', 'runningDurationMinutes',
+                    'runningDistanceKm', 'runningScreenshotAvailable', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'
+                ])
+                && data.uid == uid
+                && data.date == date && date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                && data.sessionId == sessionId
+                && date <= sessionDate()
+                && exists(wellnessSessionPath(sessionId))
+                && get(wellnessSessionPath(sessionId)).data.date == date
+                && sessionHasField(sessionId, 'suryaNamaskar') == (count != null)
+                && sessionHasField(sessionId, 'weight') == (weight != null)
+                && sessionHasField(sessionId, 'running') == (minutes != null || distance != null)
+                && (count == null || (count is int && count >= 0 && count <= 1000))
+                && (weight == null || ((weight is int || weight is float) && weight >= 20 && weight <= 300))
+                && (minutes == null || (minutes is int && minutes >= 1 && minutes <= 1440))
+                && (distance == null || ((distance is int || distance is float) && distance > 0 && distance <= 500))
+                && (count != null || weight != null || minutes != null || distance != null)
+                && data.runningScreenshotAvailable is bool
+                && ((minutes == null && distance == null) || data.runningScreenshotAvailable)
+                && data.runningScreenshotAvailable == existsAfter(wellnessEvidencePath(uid, sessionId))
+                && data.createdBy is string && data.createdBy.size() > 0
+                && data.createdAt is timestamp
+                && data.updatedBy == request.auth.uid
+                && data.updatedAt == request.time;
+        }
+
+        match /wellnessLogs/{uid}/days/{sessionId} {
+            allow get, list: if canReadWellness(uid);
+            allow create: if canWriteWellness(uid, request.resource.data.date, sessionId)
+                && validWellnessEntry(uid, request.resource.data.date, sessionId, request.resource.data)
+                && request.resource.data.createdBy == request.auth.uid
+                && request.resource.data.createdAt == request.time;
+            allow update: if canWriteWellness(uid, request.resource.data.date, sessionId)
+                && resource.data.uid == uid
+                && validWellnessEntry(uid, request.resource.data.date, sessionId, request.resource.data)
+                && request.resource.data.createdBy == resource.data.createdBy
+                && request.resource.data.createdAt == resource.data.createdAt;
+
+            match /evidence/{kind} {
+                function relatedEntry() {
+                    return getAfter(/databases/$(database)/documents/wellnessLogs/$(uid)/days/$(sessionId)).data;
+                }
+
+                allow get: if kind == 'running' && canReadWellness(uid);
+                allow create, update: if kind == 'running'
+                    && canWriteWellness(uid, relatedEntry().date, sessionId)
+                    && relatedEntry().runningScreenshotAvailable == true
+                    && request.resource.data.keys().hasOnly(['screenshotDataUrl', 'uploadedBy', 'updatedAt'])
+                    && request.resource.data.screenshotDataUrl is string
+                    && request.resource.data.screenshotDataUrl.size() <= 280000
+                    && request.resource.data.screenshotDataUrl.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*')
+                    && request.resource.data.uploadedBy == request.auth.uid
+                    && request.resource.data.updatedAt == request.time;
+            }
+        }
+
+        match /wellnessSessions/{sessionId} {
+            allow get, list: if isApproved();
+            allow create, update: if hasRole(['admin'])
+                && request.resource.data.keys().hasOnly([
+                    'date', 'fields', 'status', 'adminEditOpen', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'
+                ])
+                && request.resource.data.date is string
+                && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                && request.resource.data.date <= sessionDate()
+                && request.resource.data.fields is list
+                && request.resource.data.fields.size() > 0
+                && request.resource.data.fields.size() <= 3
+                && request.resource.data.fields.hasOnly(['running', 'suryaNamaskar', 'weight'])
+                && request.resource.data.status in ['open', 'closed']
+                && request.resource.data.adminEditOpen is bool
+                && request.resource.data.createdBy is string
+                && request.resource.data.createdAt is timestamp
+                && request.resource.data.updatedBy == request.auth.uid
+                && request.resource.data.updatedAt == request.time
+                && (!exists(wellnessSessionPath(sessionId))
+                    || (request.resource.data.createdBy == resource.data.createdBy
+                        && request.resource.data.createdAt == resource.data.createdAt));
+
+            match /memberEditAccess/{uid} {
+                allow get, list: if isApproved();
+                allow create, update: if isApproved() && request.resource.data.keys().hasOnly([
+                        'uid', 'park', 'editOpen', 'updatedBy', 'updatedAt'
+                    ])
+                    && request.resource.data.uid == uid
+                    && request.resource.data.park == get(/databases/$(database)/documents/users/$(uid)).data.park
+                    && request.resource.data.editOpen is bool
+                    && request.resource.data.updatedBy == request.auth.uid
+                    && request.resource.data.updatedAt == request.time
+                    && (viewer().role == 'admin'
+                        || (rolePermissionEnabled('manageWellness') && get(wellnessSessionPath(sessionId)).data.date == sessionDate()
+                            && request.resource.data.park == viewer().park));
+                allow delete: if hasRole(['admin']);
+            }
+        }
+
+        match /sessions/{date} {
+            allow get, list: if isApproved();
+            match /attendance/{uid} {
+                allow get: if (isOwner(uid) && isApproved())
+                    || canReadAttendanceAt(resource.data.get('park', ''), date);
+                allow list: if canReadAttendanceAt(resource.data.get('park', ''), date);
+            }
+
+            match /statistics/manual {
+                allow get: if isManager();
+            }
+        }
+
+        function validAnnouncementMedia(path, uid, kind) {
+            return path is string
+                && path.matches('announcementMedia/[^/]+/[0-9a-f]{32}/' + kind)
+                && path.split('/')[1] == uid;
+        }
+
+        function validAnnouncement(data) {
+            let media = data.get('media', {});
+            let pin = data.get('pinnedUntil', null);
+            return data.keys().hasOnly([
+                    'title', 'message', 'important', 'createdBy', 'createdAt', 'updatedAt', 'media', 'pinnedUntil'
+                ])
+                && textBetween(data.title, 1, 120)
+                && textBetween(data.message, 0, 2000)
+                && media is map && media.keys().hasOnly(['image', 'audio'])
+                && (data.message.size() > 0 || media.size() > 0)
+                && (!('image' in media) || validAnnouncementMedia(media.image, data.createdBy, 'image'))
+                && (!('audio' in media) || validAnnouncementMedia(media.audio, data.createdBy, 'audio'))
+                && (pin == null || pin is timestamp)
+                && data.important is bool
+                && data.updatedAt == request.time;
+        }
+
+        match /announcements/{announcementId} {
+            allow get, list: if isApproved();
+            allow create: if rolePermissionEnabled('publishAnnouncements') && validAnnouncement(request.resource.data)
+                && request.resource.data.createdBy == request.auth.uid
+                && request.resource.data.createdAt == request.time;
+            allow update: if rolePermissionEnabled('publishAnnouncements') && resource.data.createdBy == request.auth.uid
+                && request.time < resource.data.createdAt + duration.value(24, 'h')
+                && validAnnouncement(request.resource.data)
+                && request.resource.data.createdAt == resource.data.createdAt
+                && request.resource.data.createdBy == resource.data.createdBy;
+            allow update: if hasRole(['admin']) && validAnnouncement(request.resource.data)
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'message', 'important', 'media', 'updatedAt'])
+                && request.resource.data.createdAt == resource.data.createdAt
+                && request.resource.data.createdBy == resource.data.createdBy;
+            allow update: if (hasRole(['admin']) || (rolePermissionEnabled('publishAnnouncements') && resource.data.createdBy == request.auth.uid))
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinnedUntil'])
+                && (request.resource.data.pinnedUntil == null
+                    || (request.resource.data.pinnedUntil is timestamp && request.resource.data.pinnedUntil > request.time));
+            allow delete: if hasRole(['admin']) || (rolePermissionEnabled('publishAnnouncements') && resource.data.createdBy == request.auth.uid);
+
+            match /reactions/{uid} {
+                function announcementExists() {
+                    return exists(/databases/$(database)/documents/announcements/$(announcementId));
+                }
+                allow get, list: if isApproved() && announcementExists();
+                allow create, update: if isApproved() && isOwner(uid) && announcementExists()
+                    && request.resource.data.keys().hasOnly(['choice'])
+                    && request.resource.data.choice in ['got_it', 'thanks', 'helpful', 'excited', 'unclear', 'concerned'];
+                allow delete: if isApproved() && isOwner(uid);
+            }
+        }
+
+        match /users/{uid}/announcementReads/{announcementId} {
+            allow get, list: if isApproved() && isOwner(uid);
+            allow create, update: if isApproved() && isOwner(uid)
+                && exists(/databases/$(database)/documents/announcements/$(announcementId))
+                && request.resource.data.keys().hasOnly(['readAt'])
+                && request.resource.data.readAt == request.time;
+        }
+
+        match /locations/{id} {
+            allow get, list: if true;
+            allow create, update: if rolePermissionEnabled('manageLocations')
+                && request.resource.data.keys().hasOnly(['name', 'active', 'order'])
+                && textBetween(request.resource.data.name, 1, 100)
+                && request.resource.data.active is bool
+                && (!('order' in request.resource.data) || (request.resource.data.order is int && request.resource.data.order >= 0));
+            allow delete: if rolePermissionEnabled('manageLocations');
+        }
+
+        match /siteSettings/branding {
+            allow get: if isApproved();
+            allow create, update: if hasRole(['admin'])
+                && request.resource.data.keys().hasOnly(['photoDataUrl'])
+                && textBetween(request.resource.data.photoDataUrl, 24, 48000)
+                && request.resource.data.photoDataUrl.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*');
+        }
+
+        match /siteSettings/greeting {
+            allow get: if isApproved();
+            allow create, update: if hasRole(['admin'])
+                && request.resource.data.keys().hasOnly(['mode', 'text', 'fontFamily', 'color', 'fontSize', 'imageDataUrl'])
+                && request.resource.data.mode in ['text', 'image']
+                && textBetween(request.resource.data.text, 0, 240)
+                && request.resource.data.fontFamily in ['serif', 'sans', 'rounded']
+                && request.resource.data.color.matches('#[0-9a-fA-F]{6}')
+                && request.resource.data.fontSize is int
+                && request.resource.data.fontSize >= 22 && request.resource.data.fontSize <= 64
+                && (request.resource.data.imageDataUrl == ''
+                    || (textBetween(request.resource.data.imageDataUrl, 24, 47000)
+                        && request.resource.data.imageDataUrl.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*')))
+                && ((request.resource.data.mode == 'text' && request.resource.data.text.size() > 0)
+                    || (request.resource.data.mode == 'image' && request.resource.data.imageDataUrl != ''));
+        }
+
+        match /rolePermissions/config {
+            allow get: if isApproved();
+            allow create, update: if hasRole(['admin'])
+                && request.resource.data.keys().hasOnly(['roles'])
+                && request.resource.data.roles is map
+                && request.resource.data.roles.keys().hasOnly(['admin', 'host', 'moderator', 'member']);
+        }
+
+        function validRoutineCategory(category) {
+            return category is map
+                && category.keys().hasOnly(['id', 'label', 'groups'])
+                && textBetween(category.id, 1, 80)
+                && textBetween(category.label, 1, 40)
+                && category.groups is list && category.groups.size() <= 20;
+        }
+
+        match /asanas/{asanaId} {
+            allow get, list: if isApproved();
+            allow create: if rolePermissionEnabled('manageYogaLibrary')
+                && request.resource.data.keys().hasOnly(['name', 'order', 'videoPath', 'uploadedBy'])
+                && textBetween(request.resource.data.name, 1, 100)
+                && request.resource.data.order is int && request.resource.data.order >= 0
+                && request.resource.data.videoPath == null && request.resource.data.uploadedBy == null;
+            allow update: if rolePermissionEnabled('manageYogaLibrary')
+                && request.resource.data.keys().hasOnly(['name', 'order', 'videoPath', 'uploadedBy'])
+                && textBetween(request.resource.data.name, 1, 100)
+                && request.resource.data.order is int && request.resource.data.order >= 0
+                && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'order']))
+                    || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['videoPath', 'uploadedBy'])
+                        && ((resource.data.videoPath == null && request.resource.data.videoPath is string
+                                && request.resource.data.videoPath.matches('asanaVideos/' + asanaId + '/tutorial')
+                                && request.resource.data.uploadedBy == request.auth.uid)
+                            || (request.resource.data.videoPath == null && request.resource.data.uploadedBy == null))));
+            allow update: if rolePermissionEnabled('uploadYogaVideos')
+                && resource.data.videoPath == null
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['videoPath', 'uploadedBy'])
+                && request.resource.data.videoPath == 'asanaVideos/' + asanaId + '/tutorial'
+                && request.resource.data.uploadedBy == request.auth.uid;
+            allow update: if rolePermissionEnabled('uploadYogaVideos')
+                && resource.data.uploadedBy == request.auth.uid
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['videoPath', 'uploadedBy'])
+                && request.resource.data.videoPath == null && request.resource.data.uploadedBy == null;
+            allow delete: if rolePermissionEnabled('manageYogaLibrary');
+        }
+
+        match /hosts/{hostId} {
+            allow get, list: if isApproved();
+            allow create: if isManager() && isOwner(hostId) && validHostProfile(request.resource.data);
+            allow update: if (hasRole(['admin']) || (isManager() && isOwner(hostId)))
+                && validHostProfile(request.resource.data);
+            allow delete: if hasRole(['admin']) || (hasRole(['host']) && isOwner(hostId));
+        }
+
+        function validHostProfile(data) {
+            let age = data.get('age', null);
+            return data.keys().hasOnly([
+                    'name', 'age', 'location', 'introduction', 'experienceMonths', 'experienceSince', 'photoDataUrl'
+                ])
+                && textBetween(data.name, 1, 120)
+                && optionalText(data, 'location', 80)
+                && optionalText(data, 'introduction', 1000)
+                && (age == null || (age is int && age >= 0 && age <= 125))
+                && data.experienceMonths is int && data.experienceMonths >= 0 && data.experienceMonths <= 1211
+                && data.experienceSince is string && data.experienceSince.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                && data.experienceSince <= sessionDate()
+                && validProfilePhoto(data);
+        }
+
+        match /hostSettings/ordering {
+            allow get: if isApproved();
+            allow create, update: if hasRole(['admin'])
+                && request.resource.data.keys().hasOnly(['hostIds'])
+                && request.resource.data.hostIds is list && request.resource.data.hostIds.size() <= 200;
+        }
+
+        match /routines/daily {
+            allow get: if isApproved();
+            allow create, update: if (hasRole(['admin']) || rolePermissionEnabled('manageRoutine'))
+                && request.resource.data.keys().hasOnly(['categories'])
+                && request.resource.data.categories is list
+                && request.resource.data.categories.size() > 0
+                && request.resource.data.categories.size() <= 7
+                && validRoutineCategory(request.resource.data.categories[0])
+                && (request.resource.data.categories.size() < 2 || validRoutineCategory(request.resource.data.categories[1]))
+                && (request.resource.data.categories.size() < 3 || validRoutineCategory(request.resource.data.categories[2]))
+                && (request.resource.data.categories.size() < 4 || validRoutineCategory(request.resource.data.categories[3]))
+                && (request.resource.data.categories.size() < 5 || validRoutineCategory(request.resource.data.categories[4]))
+                && (request.resource.data.categories.size() < 6 || validRoutineCategory(request.resource.data.categories[5]))
+                && (request.resource.data.categories.size() < 7 || validRoutineCategory(request.resource.data.categories[6]));
+        }
+
+        match /bugReports/{reportId} {
+            allow get: if hasRole(['admin']) || (isApproved() && resource.data.reportedBy == request.auth.uid);
+            allow list: if hasRole(['admin']) || (isApproved() && resource.data.reportedBy == request.auth.uid);
+            allow create: if isApproved()
+                && request.resource.data.keys().hasOnly([
+                    'reportedBy', 'createdAt', 'status', 'title', 'category', 'description', 'device',
+                    'screenshotDataUrl', 'reporterName'
+                ])
+                && request.resource.data.reportedBy == request.auth.uid
+                && request.resource.data.createdAt == request.time
+                && request.resource.data.status == 'open'
+                && textBetween(request.resource.data.title, 1, 120)
+                && textBetween(request.resource.data.category, 1, 60)
+                && textBetween(request.resource.data.description, 1, 3000)
+                && optionalText(request.resource.data, 'device', 200)
+                && optionalText(request.resource.data, 'reporterName', 120)
+                && (!('screenshotDataUrl' in request.resource.data)
+                    || (textBetween(request.resource.data.screenshotDataUrl, 24, 280000)
+                        && request.resource.data.screenshotDataUrl.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*')));
+            allow update: if hasRole(['admin'])
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                    'status', 'statusUpdatedBy', 'statusUpdatedAt'
+                ])
+                && request.resource.data.status in ['open', 'noted', 'resolved']
+                && request.resource.data.statusUpdatedBy == request.auth.uid
+                && request.resource.data.statusUpdatedAt == request.time;
+        }
+    }
+}

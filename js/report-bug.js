@@ -1,99 +1,57 @@
+import {
+    collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where
+} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { db } from "./firebase.js";
 import { submitBugReport } from "./app-data.js";
 import { checkSession } from "./session.js";
 
-/* ==========================================================
-   REPORT ISSUE PAGE
-========================================================== */
+const byId = (id) => document.getElementById(id);
+const form = byId("issueReportForm");
+const screenshot = byId("issueScreenshot");
+const preview = byId("screenshotPreview");
+const screenshotStatus = byId("screenshotStatus");
+const removeScreenshot = byId("removeScreenshot");
+const feedback = byId("reportFormStatus");
+const submit = byId("submitButton");
+const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+let previewUrl = "";
 
-
-/* ==========================================================
-   BACK BUTTON
-========================================================== */
-
-const backButton =
-    document.getElementById("backButton");
-
-if(backButton){
-
-    backButton.addEventListener("click", function(){
-
-        window.history.back();
-
-    });
-
+function clearScreenshot() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = "";
+    screenshot.value = "";
+    preview.removeAttribute("src");
+    preview.hidden = true;
+    removeScreenshot.hidden = true;
+    screenshotStatus.textContent = "JPG, PNG or WebP, up to 10 MB.";
 }
 
+function validScreenshot(file) {
+    return file && ["image/jpeg", "image/png", "image/webp"].includes(file.type)
+        && file.size > 0 && file.size <= 10 * 1024 * 1024;
+}
 
-/* ==========================================================
-   ELEMENTS
-========================================================== */
-
-const issueTitle =
-    document.getElementById("issueTitle");
-
-const issueCategory =
-    document.getElementById("issueCategory");
-
-const issueDescription =
-    document.getElementById("issueDescription");
-
-const device =
-    document.getElementById("device");
-
-const screenshotInput = document.getElementById("issueScreenshot");
-const screenshotStatus = document.getElementById("screenshotStatus");
-const screenshotPreview = document.getElementById("screenshotPreview");
-
-const submitButton =
-    document.getElementById("submitButton");
-
-
-/* ==========================================================
-   POPUP ELEMENTS
-========================================================== */
-
-const popupOverlay =
-    document.getElementById("messagePopupOverlay");
-
-const popupIcon =
-    document.getElementById("popupIcon");
-
-const popupTitle =
-    document.getElementById("popupTitle");
-
-const popupMessage =
-    document.getElementById("popupMessage");
-
-const popupButton =
-    document.getElementById("popupButton");
-
-let screenshotObjectUrl;
-
-screenshotInput.addEventListener("change", () => {
-    const file = screenshotInput.files?.[0];
-    if (screenshotObjectUrl) URL.revokeObjectURL(screenshotObjectUrl);
-    screenshotObjectUrl = "";
-    screenshotPreview.hidden = !file;
-    if (!file) {
-        screenshotStatus.textContent = "Add a screenshot to help explain the issue.";
+screenshot.addEventListener("change", () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = "";
+    const file = screenshot.files?.[0];
+    if (!file) return clearScreenshot();
+    if (!validScreenshot(file)) {
+        clearScreenshot();
+        screenshotStatus.textContent = "Choose a JPG, PNG or WebP image up to 10 MB.";
         return;
     }
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 10 * 1024 * 1024) {
-        screenshotInput.value = "";
-        screenshotPreview.hidden = true;
-        screenshotStatus.textContent = "Choose a JPG, PNG, or WebP screenshot up to 10 MB.";
-        return;
-    }
-    screenshotObjectUrl = URL.createObjectURL(file);
-    screenshotPreview.src = screenshotObjectUrl;
-    screenshotStatus.textContent = "Screenshot selected. It will be compressed before sending.";
+    previewUrl = URL.createObjectURL(file);
+    preview.src = previewUrl;
+    preview.hidden = false;
+    removeScreenshot.hidden = false;
+    screenshotStatus.textContent = file.name + " · compressed before sending";
 });
+removeScreenshot.addEventListener("click", clearScreenshot);
 
 async function compressScreenshot(file) {
     if (!file) return "";
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 10 * 1024 * 1024) {
-        throw new Error("Choose a JPG, PNG, or WebP screenshot up to 10 MB.");
-    }
+    if (!validScreenshot(file)) throw new Error("Choose a JPG, PNG or WebP image up to 10 MB.");
     const bitmap = await createImageBitmap(file);
     try {
         const ratio = Math.min(1, 1280 / bitmap.width, 1280 / bitmap.height);
@@ -102,144 +60,151 @@ async function compressScreenshot(file) {
         canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
         canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
         for (const quality of [0.78, 0.66, 0.54, 0.42, 0.3]) {
-            const screenshot = canvas.toDataURL("image/jpeg", quality);
-            if (screenshot.length <= 280000) return screenshot;
+            const image = canvas.toDataURL("image/jpeg", quality);
+            if (image.length <= 280000) return image;
         }
-        throw new Error("This screenshot is too detailed to save. Try a smaller image.");
+        throw new Error("This screenshot is too detailed. Try a smaller image.");
     } finally {
         bitmap.close();
     }
 }
 
-
-/* ==========================================================
-   SHOW POPUP
-========================================================== */
-
-function showPopup(icon, title, message){
-
-    popupIcon.textContent = icon;
-
-    popupTitle.textContent = title;
-
-    popupMessage.textContent = message;
-
-    popupOverlay.classList.add("show");
-
+function setFeedback(message, error = false) {
+    feedback.textContent = message;
+    feedback.dataset.error = String(error);
 }
 
+function textElement(tag, text, className) {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    return element;
+}
 
-/* ==========================================================
-   CLOSE POPUP
-========================================================== */
-
-popupButton.addEventListener("click", function(){
-
-    popupOverlay.classList.remove("show");
-
-});
-
-popupOverlay.addEventListener("click", function(event){
-
-    if(event.target === popupOverlay){
-
-        popupOverlay.classList.remove("show");
-
+function renderReport(report, admin) {
+    const card = document.createElement("article");
+    card.className = "report-ticket";
+    const header = document.createElement("header");
+    const badge = textElement("span", report.status || "open", "report-badge");
+    badge.dataset.status = report.status || "open";
+    header.append(textElement("h3", report.title || "Issue report"), badge);
+    const date = report.createdAt?.toDate?.();
+    const meta = [report.category, date ? dateFormat.format(date) : "", admin ? report.reporterName || report.reportedBy : ""]
+        .filter(Boolean).join(" · ");
+    card.append(header, textElement("p", meta), textElement("p", report.description || "", "report-ticket-description"));
+    if (report.device) card.append(textElement("p", "Device · " + report.device));
+    if (report.screenshotDataUrl?.startsWith("data:image/jpeg;base64,")) {
+        const image = document.createElement("img");
+        image.src = report.screenshotDataUrl;
+        image.alt = "Screenshot attached to this report";
+        image.loading = "lazy";
+        card.append(image);
     }
+    if (admin) {
+        const actions = document.createElement("div");
+        actions.className = "report-ticket-actions";
+        const result = textElement("p", "", "report-help");
+        for (const [status, label] of [["open", "Reopen"], ["noted", "Mark noted"], ["resolved", "Resolve"]]) {
+            if (status === report.status) continue;
+            const button = textElement("button", label, "report-secondary");
+            button.type = "button";
+            button.addEventListener("click", async () => {
+                for (const control of actions.querySelectorAll("button")) control.disabled = true;
+                result.textContent = "Updating…";
+                try {
+                    await updateDoc(doc(db, "bugReports", report.id), {
+                        status, statusUpdatedBy: currentUser.uid, statusUpdatedAt: serverTimestamp()
+                    });
+                    result.textContent = "Status updated.";
+                } catch {
+                    result.textContent = "Could not update this report. Try again.";
+                } finally {
+                    for (const control of actions.querySelectorAll("button")) control.disabled = false;
+                }
+            });
+            actions.append(button);
+        }
+        actions.append(result);
+        card.append(actions);
+    }
+    return card;
+}
 
-});
+let currentUser;
+const subscriptions = new Map();
+function watchReports(admin = false) {
+    const prefix = admin ? "adminIssues" : "myReports";
+    const status = byId(prefix + "Status");
+    const list = byId(prefix + "List");
+    const retry = byId(admin ? "retryAdminIssues" : "retryMyReports");
+    subscriptions.get(prefix)?.();
+    status.textContent = "Loading reports…";
+    retry.hidden = true;
+    const reports = collection(db, "bugReports");
+    const source = admin ? reports : query(reports, where("reportedBy", "==", currentUser.uid));
+    const stop = onSnapshot(source, (snapshot) => {
+        const items = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+            .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+        status.textContent = items.length ? "" : admin ? "No issue reports have been submitted yet." : "You have not submitted any issue reports yet.";
+        list.replaceChildren(...items.map((item) => renderReport(item, admin)));
+        retry.hidden = true;
+    }, (error) => {
+        console.error("Could not load issue reports", error);
+        status.textContent = "Could not load reports. Please try again.";
+        retry.hidden = false;
+    });
+    subscriptions.set(prefix, stop);
+    retry.onclick = () => watchReports(admin);
+}
 
-
-/* ==========================================================
-   SUBMIT REPORT
-========================================================== */
-
-submitButton.addEventListener("click", async function(){
-
-    if(issueTitle.value.trim() === ""){
-
-        showPopup(
-
-            "⚠️",
-
-            "Missing Title",
-
-            "Please enter an issue title."
-
-        );
-
+form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!currentUser || submit.disabled) return;
+    const title = byId("issueTitle").value.trim();
+    const category = byId("issueCategory").value;
+    const description = byId("issueDescription").value.trim();
+    if (!title || !category || !description) {
+        setFeedback("Enter a title, category and description.", true);
         return;
-
     }
-
-
-    if(issueCategory.selectedIndex === 0){
-
-        showPopup(
-
-            "⚠️",
-
-            "Select Category",
-
-            "Please choose an issue category."
-
-        );
-
-        return;
-
-    }
-
-
-    if(issueDescription.value.trim() === ""){
-
-        showPopup(
-
-            "⚠️",
-
-            "Missing Description",
-
-            "Please describe the issue."
-
-        );
-
-        return;
-
-    }
-
-
-    submitButton.disabled = true;
+    submit.disabled = true;
+    setFeedback("Sending report…");
     try {
-        const user = await checkSession();
-        if (!user) return;
-        const screenshot = await compressScreenshot(screenshotInput.files?.[0]);
-        await submitBugReport(user.uid, {
-            title: issueTitle.value.trim(),
-            category: issueCategory.value,
-            description: issueDescription.value.trim(),
-            device: device.value.trim(),
-            ...(screenshot ? { screenshotDataUrl: screenshot } : {})
+        const image = await compressScreenshot(screenshot.files?.[0]);
+        const reporterName = (currentUser.fullName || "").trim().slice(0, 120);
+        await submitBugReport(currentUser.uid, {
+            title, category, description, device: byId("device").value.trim(),
+            ...(reporterName ? { reporterName } : {}),
+            ...(image ? { screenshotDataUrl: image } : {})
         });
-        showPopup("✅", "Report sent", "Thank you for reporting the issue.");
-    } catch {
-        showPopup("⚠️", "Report not sent", "Check your connection and try again.");
-        return;
+        form.reset();
+        clearScreenshot();
+        setFeedback("Report sent. Thank you for helping us improve.");
+    } catch (error) {
+        console.error("Could not send issue report", error);
+        setFeedback(error.message?.startsWith("This screenshot") || error.message?.startsWith("Choose a")
+            ? error.message : "Could not send your report. Check your connection and try again.", true);
     } finally {
-        submitButton.disabled = false;
+        submit.disabled = false;
     }
-
-
-    issueTitle.value = "";
-
-    issueCategory.selectedIndex = 0;
-
-    issueDescription.value = "";
-
-    device.value = "";
-    screenshotInput.value = "";
-    screenshotPreview.hidden = true;
-    screenshotPreview.removeAttribute("src");
-    screenshotStatus.textContent = "Add a screenshot to help explain the issue.";
-    if (screenshotObjectUrl) URL.revokeObjectURL(screenshotObjectUrl);
-    screenshotObjectUrl = "";
-
 });
+
+try {
+    currentUser = await checkSession();
+    if (currentUser) {
+        submit.disabled = false;
+        watchReports();
+        if (currentUser.role === "admin") {
+            byId("adminIssuesSection").hidden = false;
+            watchReports(true);
+        }
+    }
+} catch (error) {
+    console.error("Could not initialize issue reporting", error);
+    setFeedback("Could not verify your account. Reload the page to try again.", true);
+    byId("myReportsStatus").textContent = "Reports are unavailable until your account is verified.";
+}
+window.addEventListener("pagehide", () => {
+    for (const stop of subscriptions.values()) stop();
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+}, { once: true });

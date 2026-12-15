@@ -7,7 +7,7 @@ import { describeFirebaseFailure } from "./firebase-errors.js";
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
-export function initializeAnnouncementComposer(uid) {
+export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
     const byId = (id) => document.getElementById(id);
     const editor = byId("announcementEditor");
     const form = byId("announcementForm");
@@ -38,6 +38,7 @@ export function initializeAnnouncementComposer(uid) {
     let saving = false;
     let cameraStream;
     let cameraSession = 0;
+    const canEdit = (announcement) => isAdmin || canEditAnnouncement(announcement, uid);
 
     editor.hidden = false;
 
@@ -139,7 +140,7 @@ export function initializeAnnouncementComposer(uid) {
     }
 
     function edit(announcement) {
-        if (saving || recorder || waitingForMic || !canEditAnnouncement(announcement, uid)) return;
+        if (saving || recorder || waitingForMic || !canEdit(announcement)) return;
         if ((draft.value || blobs.size || editing) && !window.confirm("Discard the current draft?")) return;
         reset();
         editing = announcement;
@@ -300,7 +301,7 @@ export function initializeAnnouncementComposer(uid) {
 
     async function send(important) {
         if (saving || recorder || waitingForMic) return;
-        if (editing && !canEditAnnouncement(editing, uid)) {
+        if (editing && !canEdit(editing)) {
             status.textContent = "The 24-hour editing window has closed.";
             return;
         }
@@ -319,7 +320,7 @@ export function initializeAnnouncementComposer(uid) {
             const media = { ...existingMedia };
             for (const [kind, blob] of blobs) {
                 stage = kind === "image" ? "photo upload" : "voice upload";
-                media[kind] = await uploadAnnouncementMedia(uid, kind, blob);
+                media[kind] = await uploadAnnouncementMedia(editing?.createdBy ?? uid, kind, blob);
                 uploaded.push(media[kind]);
             }
             stage = "announcement";

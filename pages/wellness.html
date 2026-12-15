@@ -32,10 +32,10 @@
             <button id="manageWellnessSession" class="wellness-primary" type="button" hidden>Start a session</button>
         </header>
 
-        <section id="wellnessSessionStatus" class="wellness-panel wellness-session-status" role="status" hidden>
-            <div>
+        <section id="wellnessSessionStatus" class="wellness-panel wellness-session-status" aria-labelledby="sessionTitle" hidden>
+            <div class="wellness-session-heading" aria-live="polite">
                 <p class="wellness-eyebrow" id="sessionDateLabel"></p>
-                <h2 id="sessionTitle">No Session today</h2>
+                <h2 id="sessionTitle">Today’s session has ended</h2>
                 <p id="sessionFieldsSummary"></p>
             </div>
             <ul id="todaySessionsList" class="wellness-sessions-list"></ul>
@@ -67,42 +67,54 @@
         <section id="wellnessEditor" class="wellness-panel" hidden aria-labelledby="wellnessFormTitle">
             <div class="wellness-panel-heading">
                 <div>
-                    <h2 id="wellnessFormTitle">Today’s info</h2>
-                    <p id="wellnessFormDescription">Submit your measures for today’s session.</p>
+                    <h2 id="wellnessFormTitle">Wellness entry</h2>
+                    <p id="wellnessFormDescription">Enter your session details.</p>
                 </div>
                 <label id="wellnessMemberField" class="wellness-field" hidden>
                     Member
                     <select id="wellnessMember"></select>
                 </label>
             </div>
+            <p id="wellnessEntryNotice" class="wellness-entry-notice" role="status" hidden></p>
 
             <form id="wellnessForm">
                 <input id="wellnessDate" type="hidden">
-                <div class="wellness-form-grid">
-                    <label class="wellness-field" for="suryaCount">
-                        Surya Namaskar count
-                        <input id="suryaCount" name="suryaNamaskarCount" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="Optional">
-                    </label>
-                    <label class="wellness-field" for="weightKg">
-                        Weight (kg)
-                        <input id="weightKg" name="weightKg" type="number" min="20" max="300" step="0.1" inputmode="decimal" placeholder="Optional">
-                    </label>
-                    <label class="wellness-field" for="runningMinutes">
-                        Running time (minutes)
-                        <input id="runningMinutes" name="runningDurationMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="Optional">
-                    </label>
-                    <label class="wellness-field" for="runningDistance">
-                        Running distance (km)
-                        <input id="runningDistance" name="runningDistanceKm" type="number" min="0.1" max="500" step="0.1" inputmode="decimal" placeholder="Optional">
-                    </label>
-                </div>
-
-                <div class="wellness-proof">
-                    <label class="wellness-field" for="runningScreenshot">Running app screenshot</label>
-                    <input id="runningScreenshot" type="file" accept="image/jpeg,image/png,image/webp">
-                    <p id="runningScreenshotStatus" class="wellness-help">Add a screenshot when recording a run. It is compressed before saving.</p>
-                    <img id="runningScreenshotPreview" class="wellness-preview" alt="Selected running screenshot" hidden>
-                    <button id="viewSavedScreenshot" class="wellness-secondary" type="button" hidden>View saved screenshot</button>
+                <div class="wellness-entry-sections">
+                    <fieldset class="wellness-entry-section" data-wellness-section="suryaNamaskar" hidden>
+                        <legend>Surya Namaskar</legend>
+                        <label class="wellness-field" for="suryaCount">Rounds completed
+                            <input id="suryaCount" name="suryaNamaskarCount" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="e.g. 12">
+                        </label>
+                    </fieldset>
+                    <fieldset class="wellness-entry-section" data-wellness-section="weight" hidden>
+                        <legend>Weight</legend>
+                        <label class="wellness-field" for="weightKg">Weight in kg
+                            <input id="weightKg" name="weightKg" type="number" min="20" max="300" step="0.1" inputmode="decimal" placeholder="e.g. 65.5">
+                        </label>
+                    </fieldset>
+                    <fieldset class="wellness-entry-section" data-wellness-section="running" hidden>
+                        <legend>Running</legend>
+                        <p class="wellness-help">Enter time, distance, or both.</p>
+                        <div class="wellness-form-grid">
+                            <label class="wellness-field" for="runningMinutes">Time in minutes
+                                <input id="runningMinutes" name="runningDurationMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="e.g. 30">
+                            </label>
+                            <label class="wellness-field" for="runningDistance">Distance in km
+                                <input id="runningDistance" name="runningDistanceKm" type="number" min="0.1" max="500" step="0.1" inputmode="decimal" placeholder="e.g. 5">
+                            </label>
+                        </div>
+                        <div class="wellness-proof">
+                            <span class="wellness-field-label">Running app screenshot</span>
+                            <label class="wellness-upload" for="runningScreenshot">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                                <span id="runningScreenshotLabel">Choose screenshot</span>
+                                <input id="runningScreenshot" type="file" accept="image/jpeg,image/png,image/webp">
+                            </label>
+                            <p id="runningScreenshotStatus" class="wellness-help">A screenshot is required for running entries.</p>
+                            <img id="runningScreenshotPreview" class="wellness-preview" alt="Selected running screenshot" hidden>
+                            <button id="viewSavedScreenshot" class="wellness-secondary" type="button" hidden>View saved screenshot</button>
+                        </div>
+                    </fieldset>
                 </div>
 
                 <p id="wellnessFormStatus" class="wellness-status" role="status"></p>

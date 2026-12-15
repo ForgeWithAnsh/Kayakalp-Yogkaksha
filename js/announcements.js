@@ -97,7 +97,7 @@ function initializeAnnouncements(user) {
     let composer = null;
     if (canPublish) {
         try {
-            composer = initializeAnnouncementComposer(uid);
+            composer = initializeAnnouncementComposer(uid, { isAdmin: user.role === "admin" });
         } catch (error) {
             console.error("Could not initialize announcement composer", error);
             document.getElementById("announcementEditor").hidden = true;
@@ -316,7 +316,7 @@ function initializeAnnouncements(user) {
                 message.textContent = announcement.message;
                 message.hidden = !announcement.message;
                 const canManage = canPublish && (user.role === "admin" || announcement.createdBy === uid);
-                edit.hidden = !canPublish || !canEditAnnouncement(announcement, uid);
+                edit.hidden = !canPublish || (user.role !== "admin" && !canEditAnnouncement(announcement, uid));
                 pin.hidden = remove.hidden = !canManage;
                 management.hidden = edit.hidden && pin.hidden;
                 pin.textContent = isPinned(announcement) ? "Manage pin" : "Pin";

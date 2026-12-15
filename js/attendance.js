@@ -158,7 +158,7 @@ function openAttendance(user) {
         cancelButton.disabled = saving;
         bulkAttendance.disabled = saving || !canMark;
         unmarkedOption.disabled = draft.size >= maxChanges || !unmarkedRows().length;
-        saveButton.disabled = saving || draft.size === 0;
+        saveButton.disabled = saving || loading || !loaded || draft.size === 0;
         saveButton.textContent = saving ? "Saving…" : "Save";
     }
 
@@ -320,7 +320,10 @@ function openAttendance(user) {
 
     markButton.addEventListener("click", () => {
         editing = true;
+        const unmarked = unmarkedRows();
+        for (const { member } of unmarked) draft.set(member.uid, "absent");
         updateDraftCount();
+        if (unmarked.length) draftCount.textContent += " · Unmarked members set to Absent. Review before saving.";
         renderRows();
         list.querySelector(".attendance-toggle")?.focus();
     });
@@ -368,10 +371,6 @@ function openAttendance(user) {
 
     saveButton.addEventListener("click", async () => {
         if (saving || draft.size === 0) return;
-        if (draft.size > maxChanges) {
-            draftCount.textContent = `Save up to ${maxChanges} changes at a time.`;
-            return;
-        }
         const changes = rows.filter(({ member }) => draft.has(member.uid)).map(({ member, record }) => {
             const timestamp = record?.manualUpdatedAt;
             return {
@@ -384,15 +383,24 @@ function openAttendance(user) {
         saving = true;
         renderControls();
         renderRows();
+        let saved = 0;
         try {
-            const { count } = await saveAttendanceDay({ date: selectedDate, changes });
+            for (let start = 0; start < changes.length; start += maxChanges) {
+                const batch = changes.slice(start, start + maxChanges);
+                draftCount.textContent = `Saving ${saved + 1}–${saved + batch.length} of ${changes.length} changes…`;
+                await saveAttendanceDay({ date: selectedDate, changes: batch });
+                for (const { uid } of batch) draft.delete(uid);
+                saved += batch.length;
+            }
             finishEditing();
-            await refresh(`Saved attendance for ${count} ${count === 1 ? "member" : "members"}.`);
+            await refresh(`Saved attendance for ${saved} ${saved === 1 ? "member" : "members"}.`);
         } catch (error) {
+            if (saved) await refresh();
             const conflict = error.code === "functions/aborted";
             const rejected = ["functions/failed-precondition", "functions/permission-denied"].includes(error.code);
             draftCount.textContent = conflict || rejected ? error.message : "Could not save attendance. Try again.";
-            if (conflict || rejected) draftCount.textContent += " Cancel to discard this draft and refresh.";
+            if (saved) draftCount.textContent = `${saved} changes saved. ${draftCount.textContent} Review remaining changes.`;
+            if (conflict || rejected) draftCount.textContent += " Cancel to discard the remaining draft and refresh.";
         } finally {
             saving = false;
             renderControls();

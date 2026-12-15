@@ -80,3 +80,96 @@
     .wellness-actions { justify-content: stretch; }
     .wellness-actions button { flex: 1; }
 }
+
+.wellness-session-status {
+    display: grid;
+    gap: 16px;
+    border-color: var(--yoga-line);
+    background: var(--yoga-surface);
+}
+
+.wellness-session-heading {
+    padding-left: 14px;
+    border-left: 3px solid var(--yoga-green);
+}
+
+.wellness-session-heading h2 { margin: 4px 0; }
+.wellness-session-heading > p:last-child { color: var(--yoga-muted); line-height: 1.5; }
+.wellness-sessions-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.wellness-sessions-list:empty { display: none; }
+.wellness-session-card {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--yoga-line);
+    border-radius: 15px;
+    background: var(--yoga-paper);
+}
+.wellness-session-card > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.wellness-session-card h3 { color: var(--yoga-ink); font-size: 1.05rem; }
+.wellness-session-card > div:first-child p { flex-basis: 100%; color: var(--yoga-muted); font-size: .92rem; }
+.wellness-session-badge { padding: 5px 10px; }
+.wellness-session-badge[data-state="closed"] { background: #e8e9e4; color: #505950; }
+.wellness-session-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wellness-session-actions:empty { display: none; }
+
+.wellness-entry-notice {
+    margin-bottom: 18px;
+    padding: 11px 13px;
+    border-radius: 11px;
+    background: var(--yoga-paper);
+    color: var(--yoga-muted);
+    font-size: .92rem;
+    line-height: 1.5;
+}
+.wellness-entry-sections { display: grid; gap: 14px; }
+.wellness-entry-section {
+    min-width: 0;
+    margin: 0;
+    padding: 12px 16px 16px;
+    border: 1px solid var(--yoga-line);
+    border-radius: 14px;
+}
+.wellness-entry-section legend { padding: 0 6px; color: var(--yoga-ink); font-weight: 700; }
+.wellness-entry-section > .wellness-field { max-width: 360px; }
+.wellness-entry-section > .wellness-help { margin-bottom: 10px; }
+.wellness-entry-section .wellness-proof { margin-top: 14px; }
+.wellness-field-label { color: var(--yoga-ink); font-size: .9rem; font-weight: 650; }
+.wellness-upload {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: start;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px dashed var(--yoga-control-line);
+    border-radius: 11px;
+    color: var(--yoga-green-dark);
+    background: var(--yoga-paper);
+    font-weight: 650;
+    cursor: pointer;
+}
+.wellness-upload svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wellness-panel .wellness-upload input[type="file"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.wellness-upload:focus-within { outline: 3px solid #437d58; outline-offset: 2px; }
+.wellness-upload:has([aria-invalid="true"]) { border-color: #a52c2c; }
+.wellness-upload:has(:disabled) { opacity: .65; cursor: default; }
+.wellness-field [aria-invalid="true"] { border-color: #a52c2c; }
+.wellness-status[data-error="true"] { color: #9b2828; }
+
+@media (max-width: 620px) {
+    .wellness-panel-heading > .wellness-field { min-width: 0; width: 100%; }
+    .wellness-entry-section { padding-inline: 12px; }
+    .wellness-session-actions > button { flex: 1 1 120px; }
+}

@@ -189,19 +189,11 @@ async function initializeWellness(user) {
 
     function setSelectedFields(fields) {
         const selected = new Set(fields);
-        const controls = [
-            ["suryaCount", "suryaNamaskar"],
-            ["weightKg", "weight"],
-            ["runningMinutes", "running"],
-            ["runningDistance", "running"]
-        ];
-        for (const [id, field] of controls) {
-            const input = byId(id);
-            input.closest(".wellness-field").hidden = !selected.has(field);
+        for (const section of form.querySelectorAll("[data-wellness-section]")) {
+            section.hidden = !selected.has(section.dataset.wellnessSection);
         }
-        byId("runningScreenshot").closest(".wellness-proof").hidden = !selected.has("running");
-        const names = fields.map((field) => fieldNames[field]).filter(Boolean);
-        byId("sessionFieldsSummary").textContent = names.length ? names.join(" · ") : "No fields selected";
+        byId("suryaCount").required = selected.has("suryaNamaskar");
+        byId("weightKg").required = selected.has("weight");
     }
 
     function clearScreenshotPreview() {
@@ -216,6 +208,7 @@ async function initializeWellness(user) {
         screenshotObjectUrl = "";
         existingScreenshot = false;
         clearScreenshotPreview();
+        byId("runningScreenshotLabel").textContent = "Choose screenshot";
         screenshotStatus.textContent = "Add a screenshot of the running app when recording a run.";
     }
 
@@ -236,24 +229,27 @@ async function initializeWellness(user) {
         }
         saveButton.hidden = !editable;
         saveButton.disabled = loading || saving || !editable;
+        saveButton.textContent = loadedEntry ? "Save changes" : "Submit entry";
         cancelButton.hidden = true;
-        byId("wellnessFormTitle").textContent = targetUid === user.uid ? "Today’s info" : `${memberDisplayName(targetMember)}’s info`;
+        byId("wellnessFormTitle").textContent = targetUid === user.uid ? "Wellness entry" : `${memberDisplayName(targetMember)}’s entry`;
+        const notice = byId("wellnessEntryNotice");
         const sessionOpen = hasOpenTodaySession;
         if (editable) {
             byId("wellnessFormDescription").textContent = `${dateLabel(selectedDate)} · ${targetMember.park || user.park || "Wellness session"}`;
-            formStatus.textContent = loadedEntry ? "Editing is open for this date." : "Submit once for this session.";
+            notice.textContent = loadedEntry ? "Editing is open for this entry." : "Complete the fields below, then submit your entry.";
         } else if (loadedEntry) {
             byId("wellnessFormDescription").textContent = `${dateLabel(selectedDate)} · submitted entry`;
-            formStatus.textContent = "Submitted entries are locked. An Admin or Host must open editing for this date.";
+            notice.textContent = "This entry is saved. An Admin or Host can open editing if a correction is needed.";
         } else if (sessionOpen) {
             byId("wellnessFormDescription").textContent = `${dateLabel(selectedDate)} · ${targetMember.park || user.park || "Wellness session"}`;
-            formStatus.textContent = targetUid === user.uid
+            notice.textContent = targetUid === user.uid
                 ? "Your entry is ready to submit."
                 : "This member has not submitted an entry yet.";
         } else {
-            byId("wellnessFormDescription").textContent = selectedDate === today ? "No session today" : dateLabel(selectedDate);
-            formStatus.textContent = "No wellness session is open for this date.";
+            byId("wellnessFormDescription").textContent = dateLabel(selectedDate);
+            notice.textContent = "This session has ended. New entries are closed.";
         }
+        notice.hidden = !notice.textContent;
     }
 
     async function loadEntry(uid = user.uid, date = today, sessionId = selectedSessionId || date) {
@@ -271,6 +267,8 @@ async function initializeWellness(user) {
         byId("viewSavedScreenshot").hidden = true;
         loadedEntry = null;
         resetForm();
+        clearEntryError();
+        formStatus.textContent = "";
         byId("wellnessFormTitle").textContent = "Loading entry…";
         try {
             const [sessionData, entrySnapshot] = await Promise.all([
@@ -284,6 +282,7 @@ async function initializeWellness(user) {
                 byId("runningMinutes").value = loadedEntry.runningDurationMinutes ?? "";
                 byId("runningDistance").value = loadedEntry.runningDistanceKm ?? "";
                 existingScreenshot = loadedEntry.runningScreenshotAvailable === true;
+                byId("runningScreenshotLabel").textContent = existingScreenshot ? "Replace screenshot" : "Choose screenshot";
                 screenshotStatus.textContent = existingScreenshot
                     ? "A running screenshot is saved for this entry."
                     : "Add a screenshot of the running app when recording a run.";
@@ -435,11 +434,12 @@ async function initializeWellness(user) {
         panel.hidden = false;
         byId("sessionDateLabel").textContent = dateLabel(today);
         const active = todaySessions.filter((item) => item.status === "open" && selectedFields(item).length > 0);
-        byId("sessionTitle").textContent = active.length ? "Today’s sessions" : "No Session today";
+        byId("sessionTitle").textContent = active.length ? "Today’s wellness sessions"
+            : todaySessions.length > 1 ? "Today’s sessions have ended" : "Today’s session has ended";
         byId("sessionFieldsSummary").textContent = active.length
-            ? "Select an open session to submit your information."
-            : "There is no wellness session open right now.";
-        todaySessionsList.replaceChildren(...todaySessions.map((item, index) => {
+            ? "Choose an open session to enter your details."
+            : "New entries are closed for today.";
+        todaySessionsList.replaceChildren(...todaySessions.map((item) => {
             const card = document.createElement("li");
             card.className = "wellness-session-card";
             const details = document.createElement("div");
@@ -449,7 +449,8 @@ async function initializeWellness(user) {
             fields.textContent = selectedFields(item).map((field) => fieldNames[field]).join(" · ");
             const state = document.createElement("span");
             state.className = "wellness-session-badge";
-            state.textContent = item.status === "open" ? "Open" : "Closed";
+            state.dataset.state = item.status;
+            state.textContent = item.status === "open" ? "Open for entries" : "Ended";
             details.append(title, fields, state);
             const actions = document.createElement("div");
             actions.className = "wellness-session-actions";
@@ -457,7 +458,7 @@ async function initializeWellness(user) {
                 const open = document.createElement("button");
                 open.type = "button";
                 open.className = "wellness-secondary";
-                open.textContent = "Today’s info";
+                open.textContent = "Open entry";
                 open.addEventListener("click", () => {
                     void loadEntry(user.uid, today, item.id).then(() => editor.scrollIntoView({ behavior: "smooth", block: "start" }));
                 });
@@ -738,21 +739,40 @@ async function initializeWellness(user) {
         }
     }
 
+    function entryError(message, inputId) {
+        formStatus.textContent = message;
+        formStatus.dataset.error = "true";
+        const input = byId(inputId);
+        if (input) {
+            input.setAttribute("aria-invalid", "true");
+            input.setAttribute("aria-describedby", "wellnessFormStatus");
+            input.focus();
+        }
+    }
+
+    function clearEntryError() {
+        form.querySelectorAll('[aria-invalid="true"]').forEach((input) => {
+            input.removeAttribute("aria-invalid");
+            input.removeAttribute("aria-describedby");
+        });
+        if (formStatus.dataset.error === "true") formStatus.textContent = "";
+        delete formStatus.dataset.error;
+    }
+
     async function onSubmitEntry(event) {
         event.preventDefault();
         if (saving) return;
+        clearEntryError();
         const fields = new Set(selectedFields(session));
         const count = fields.has("suryaNamaskar") && byId("suryaCount").value !== "" ? Number(byId("suryaCount").value) : null;
         const weight = fields.has("weight") && byId("weightKg").value !== "" ? Number(byId("weightKg").value) : null;
         const minutes = fields.has("running") && byId("runningMinutes").value !== "" ? Number(byId("runningMinutes").value) : null;
         const distance = fields.has("running") && byId("runningDistance").value !== "" ? Number(byId("runningDistance").value) : null;
-        if (fields.has("suryaNamaskar") && count === null) return void (formStatus.textContent = "Enter your Surya Namaskar count.");
-        if (fields.has("weight") && weight === null) return void (formStatus.textContent = "Enter your weight.");
-        if (fields.has("running") && minutes === null && distance === null) return void (formStatus.textContent = "Enter your running time or distance.");
+        if (fields.has("suryaNamaskar") && count === null) return entryError("Enter your Surya Namaskar count.", "suryaCount");
+        if (fields.has("weight") && weight === null) return entryError("Enter your weight.", "weightKg");
+        if (fields.has("running") && minutes === null && distance === null) return entryError("Enter your running time or distance.", "runningMinutes");
         if (fields.has("running") && !existingScreenshot && !screenshotInput.files?.[0]) {
-            formStatus.textContent = "Add a screenshot of the running app to submit running data.";
-            screenshotInput.focus();
-            return;
+            return entryError("Add a screenshot of your running app to submit running data.", "runningScreenshot");
         }
         const editable = canSubmit && targetUid === user.uid && !loadedEntry && session?.status === "open" && selectedDate === today
             || editAccessOpen;
@@ -762,6 +782,7 @@ async function initializeWellness(user) {
         }
 
         saving = true;
+        clearEntryError();
         saveButton.disabled = true;
         formStatus.textContent = "Saving your wellness entry…";
         try {
@@ -855,21 +876,24 @@ async function initializeWellness(user) {
         screenshotObjectUrl = "";
         if (!file) {
             clearScreenshotPreview();
+            byId("runningScreenshotLabel").textContent = existingScreenshot ? "Replace screenshot" : "Choose screenshot";
             return;
         }
         if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
             screenshotInput.value = "";
             screenshotStatus.textContent = "Choose a JPG, PNG, or WebP screenshot up to 10 MB.";
             clearScreenshotPreview();
+            byId("runningScreenshotLabel").textContent = existingScreenshot ? "Replace screenshot" : "Choose screenshot";
             return;
         }
         screenshotObjectUrl = URL.createObjectURL(file);
         screenshotPreview.src = screenshotObjectUrl;
         screenshotPreview.hidden = false;
+        byId("runningScreenshotLabel").textContent = "Change screenshot";
         screenshotStatus.textContent = "Screenshot selected. It will be compressed before saving.";
         dirty = true;
     });
-    form.addEventListener("input", () => { dirty = true; });
+    form.addEventListener("input", () => { dirty = true; clearEntryError(); });
     byId("viewSavedScreenshot").addEventListener("click", () => void showScreenshot(targetUid, selectedSessionId || selectedDate));
 
     if (canManage) {
@@ -897,7 +921,10 @@ async function initializeWellness(user) {
             session = selectedSessionId ? todaySessions.find((item) => item.id === selectedSessionId) ?? null : null;
             renderTodaySessions();
             if (canManage) watchTodaySubmissions();
-            if (selectedSessionId && selectedDate === today) void loadEntry(targetUid, today, selectedSessionId);
+            if (selectedSessionId && selectedDate === today) {
+                if (dirty || saving) void updateEditorPermissions();
+                else void loadEntry(targetUid, today, selectedSessionId);
+            }
         }, (error) => {
             console.error("Could not watch the wellness session", error);
         });

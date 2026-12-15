@@ -30,7 +30,8 @@ service firebase.storage {
 
         match /announcementMedia/{uid}/{mediaId}/{kind} {
             allow get: if approvedViewer();
-            allow create: if approvedOwner(uid) && rolePermissionEnabled('publishAnnouncements')
+            allow create: if ((approvedOwner(uid) && rolePermissionEnabled('publishAnnouncements'))
+                    || (approvedViewer() && announcementViewer().role == 'admin'))
                 && mediaId.matches('[0-9a-f]{32}') && request.resource.size > 0
                 && ((kind == 'image' && request.resource.size <= 10 * 1024 * 1024
                         && request.resource.contentType.matches('image/(jpeg|png|webp|gif)'))
