@@ -17,6 +17,11 @@ const status = byId("yogaStatus");
 const list = byId("asanaList");
 const videoDialog = byId("asanaVideoDialog");
 const video = byId("asanaVideo");
+const search = byId("asanaSearch");
+const searchStatus = byId("asanaSearchStatus");
+const deleteVideo = byId("deleteAsanaVideo");
+const videoStatus = byId("asanaVideoStatus");
+const searchKey = (value) => value.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").trim();
 const maxVideoBytes = 200 * 1024 * 1024;
 
 const user = await checkSession().catch(() => null);
@@ -29,6 +34,8 @@ async function initialize(user) {
     const editButton = byId("editAsanas");
     const editor = byId("asanaEditor");
     let asanas = [];
+    let editorAsanas = [];
+    let openRequest = 0;
 
     async function loadAsanas() {
         status.textContent = "Loading asanas…";
@@ -50,11 +57,17 @@ async function initialize(user) {
     }
 
     function render() {
-        list.replaceChildren(...asanas.map((asana) => {
+        const term = searchKey(search.value);
+        const matches = asanas.filter((asana) => searchKey(asana.name).includes(term));
+        searchStatus.textContent = term ? (matches.length ? `${matches.length} matching asanas` : "No asanas match your search.") : "";
+        list.replaceChildren(...matches.map((asana) => {
             const card = template.content.firstElementChild.cloneNode(true);
-            const button = card.querySelector(".asana-name");
-            button.textContent = asana.name;
+            const button = card.querySelector(".asana-open");
+            card.querySelector(".asana-name").textContent = asana.name;
+            button.disabled = !asana.videoPath;
+            button.setAttribute("aria-label", `Open ${asana.name} tutorial video`);
             card.classList.toggle("asana-unavailable", !asana.videoPath);
+            card.dataset.actionable = String(Boolean(asana.videoPath));
             button.addEventListener("click", () => asana.videoPath ? openVideo(asana) : undefined);
             card.querySelector(".asana-empty").hidden = Boolean(asana.videoPath) || canUpload;
             const actions = card.querySelector(".asana-actions");
@@ -65,26 +78,42 @@ async function initialize(user) {
             upload.addEventListener("click", () => file.click());
             file.addEventListener("change", () => uploadVideo(asana, file, upload));
 
-            const deleteVideo = card.querySelector(".asana-delete-video");
-            const canDeleteThis = asana.videoPath && (user.role === "admin" || asana.uploadedBy === user.uid);
-            deleteVideo.hidden = !canDeleteThis;
-            deleteVideo.textContent = user.role === "admin" && asana.uploadedBy !== user.uid ? "Delete video" : "Delete my video";
-            deleteVideo.addEventListener("click", () => removeVideo(asana, deleteVideo));
             return card;
         }));
         editButton.hidden = !canEditLibrary;
     }
 
     async function openVideo(asana) {
+        const request = ++openRequest;
+        const canDelete = canUpload && (user.role === "admin" || asana.uploadedBy === user.uid);
+        const download = byId("downloadAsanaVideo");
         try {
             const url = await getDownloadURL(ref(storage, asana.videoPath));
+            if (request !== openRequest) return;
             byId("asanaVideoTitle").textContent = asana.name;
+            video.hidden = false;
             video.src = url;
-            const download = byId("downloadAsanaVideo");
+            download.hidden = false;
             download.href = url;
             download.download = `${idFor(asana.name)}-tutorial`;
+            deleteVideo.hidden = !canDelete;
+            deleteVideo.textContent = asana.uploadedBy === user.uid ? "Delete my video" : "Delete video";
+            deleteVideo.onclick = () => removeVideo(asana, deleteVideo);
+            videoStatus.textContent = "";
             videoDialog.showModal();
-        } catch {
+        } catch (error) {
+            if (request !== openRequest) return;
+            if (error.code === "storage/object-not-found" && canDelete) {
+                byId("asanaVideoTitle").textContent = asana.name;
+                video.hidden = true;
+                download.hidden = true;
+                deleteVideo.hidden = false;
+                deleteVideo.textContent = "Delete video entry";
+                deleteVideo.onclick = () => removeVideo(asana, deleteVideo);
+                videoStatus.textContent = "The video file is missing. You can remove its entry.";
+                videoDialog.showModal();
+                return;
+            }
             status.textContent = "The tutorial video is unavailable. Ask an admin to check Storage access.";
         }
     }
@@ -126,21 +155,28 @@ async function initialize(user) {
     async function removeVideo(asana, button) {
         if (!window.confirm(`Delete the tutorial video for ${asana.name}?`)) return;
         button.disabled = true;
+        videoStatus.textContent = "Deleting video…";
         try {
-            await deleteObject(ref(storage, asana.videoPath));
+            try {
+                await deleteObject(ref(storage, asana.videoPath));
+            } catch (error) {
+                if (error.code !== "storage/object-not-found") throw error;
+            }
             await updateDoc(doc(db, "asanas", asana.id), { videoPath: null, uploadedBy: null });
             asana.videoPath = null;
             asana.uploadedBy = null;
+            videoDialog.close();
             status.textContent = `${asana.name} video deleted.`;
             render();
         } catch (error) {
             console.error("Asana video delete failed", error);
             status.textContent = "Could not delete this video. Check your permissions and Storage rules.";
-            button.disabled = false;
-        }
+            videoStatus.textContent = status.textContent;
+        } finally { button.disabled = false; }
     }
 
     function openEditor() {
+        editorAsanas = asanas.map((asana) => ({ ...asana }));
         renderEditorRows();
         byId("asanaEditorStatus").textContent = "";
         editor.showModal();
@@ -149,43 +185,54 @@ async function initialize(user) {
     function renderEditorRows() {
         const target = byId("asanaEditorRows");
         const rowTemplate = byId("asanaEditorRowTemplate");
-        target.replaceChildren(...asanas.map((asana, index) => {
+        target.replaceChildren(...editorAsanas.map((asana) => {
             const row = rowTemplate.content.firstElementChild.cloneNode(true);
             row.dataset.asanaId = asana.id;
             row.querySelector("strong").textContent = asana.name;
-            row.querySelector('[data-move="-1"]').disabled = index === 0;
-            row.querySelector('[data-move="1"]').disabled = index === asanas.length - 1;
-            row.querySelector('[data-move="-1"]').addEventListener("click", () => {
-                row.previousElementSibling?.before(row); updateEditorControls();
+            const handle = row.querySelector(".asana-reorder-handle");
+            handle.setAttribute("aria-label", `Reorder ${asana.name}. Use arrow keys or drag.`);
+            handle.addEventListener("keydown", (event) => {
+                if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                    event.preventDefault();
+                    if (event.key === "ArrowUp") row.previousElementSibling?.before(row);
+                    else row.nextElementSibling?.after(row);
+                    handle.focus();
+                }
             });
-            row.querySelector('[data-move="1"]').addEventListener("click", () => {
-                row.nextElementSibling?.after(row); updateEditorControls();
+            handle.addEventListener("pointerdown", (event) => {
+                if (event.button !== 0 || !event.isPrimary) return;
+                handle.setPointerCapture(event.pointerId);
+                row.classList.add("is-dragging");
             });
+            handle.addEventListener("pointermove", (event) => {
+                if (!handle.hasPointerCapture(event.pointerId)) return;
+                const other = document.elementFromPoint(event.clientX, event.clientY)?.closest(".asana-editor-row");
+                if (!other || other === row || other.parentElement !== target) return;
+                const bounds = other.getBoundingClientRect();
+                if (event.clientY < bounds.top + bounds.height / 2) other.before(row);
+                else other.after(row);
+            });
+            handle.addEventListener("lostpointercapture", () => row.classList.remove("is-dragging"));
             row.querySelector("[data-remove]").addEventListener("click", () => {
-                const item = asanas.find((entry) => entry.id === asana.id);
+                const item = editorAsanas.find((entry) => entry.id === asana.id);
                 if (item.videoPath && !window.confirm("This card has a video. Remove the card and its uploaded video?")) return;
-                row.remove(); updateEditorControls();
+                row.remove();
             });
             return row;
         }));
     }
 
-    function updateEditorControls() {
-        const rows = [...byId("asanaEditorRows").children];
-        rows.forEach((row, index) => {
-            row.querySelector('[data-move="-1"]').disabled = index === 0;
-            row.querySelector('[data-move="1"]').disabled = index === rows.length - 1;
-        });
-    }
-
     byId("addAsana").addEventListener("click", () => {
         const nameInput = byId("newAsanaName");
         const name = nameInput.value.trim().replace(/\s+/g, " ");
-        if (!name || asanas.some((asana) => asana.name.toLowerCase() === name.toLowerCase())) {
+        const displayed = [...byId("asanaEditorRows").children]
+            .map((row) => editorAsanas.find((asana) => asana.id === row.dataset.asanaId));
+        if (!name || displayed.some((asana) => asana.name.toLowerCase() === name.toLowerCase())) {
             byId("asanaEditorStatus").textContent = "Enter a unique asana name.";
             return;
         }
-        asanas.push({ id: crypto.randomUUID().replaceAll("-", "").toLowerCase(), name, order: asanas.length, videoPath: null, uploadedBy: null });
+        editorAsanas = [...displayed, { id: crypto.randomUUID().replaceAll("-", "").toLowerCase(), name,
+            order: displayed.length, videoPath: null, uploadedBy: null }];
         nameInput.value = "";
         renderEditorRows();
     });
@@ -193,7 +240,7 @@ async function initialize(user) {
     byId("asanaForm").addEventListener("submit", async (event) => {
         event.preventDefault();
         const orderIds = [...byId("asanaEditorRows").children].map((row) => row.dataset.asanaId);
-        const ordered = orderIds.map((id) => asanas.find((asana) => asana.id === id));
+        const ordered = orderIds.map((id) => editorAsanas.find((asana) => asana.id === id));
         const statusBox = byId("asanaEditorStatus");
         const save = event.submitter;
         save.disabled = true;
@@ -227,7 +274,8 @@ async function initialize(user) {
 
     editButton.addEventListener("click", openEditor);
     byId("cancelAsanaEdit").addEventListener("click", () => { editor.close(); void loadAsanas(); });
-    videoDialog.addEventListener("close", () => { video.pause(); video.removeAttribute("src"); video.load(); });
+    search.addEventListener("input", render);
+    videoDialog.addEventListener("close", () => { openRequest++; video.pause(); video.removeAttribute("src"); video.load(); });
     editor.addEventListener("click", (event) => { if (event.target === editor) editor.close(); });
     await loadAsanas();
 }

@@ -2,6 +2,7 @@ import {
     createAnnouncement, unloadAnnouncementMedia, updateAnnouncement, uploadAnnouncementMedia
 } from "./announcement-data.js";
 import { announcementTemplates, canEditAnnouncement } from "./announcement-options.js";
+import { announcementContent, announcementDraftText, bindAnnouncementSend } from "./announcement-draft.js";
 import { describeFirebaseFailure } from "./firebase-errors.js";
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
@@ -14,15 +15,20 @@ export function initializeAnnouncementComposer(uid) {
     const heading = byId("announcementEditorTitle");
     const submit = byId("sendAnnouncementButton");
     const cancel = byId("cancelAnnouncementButton");
-    const priorityButton = byId("announcementPriority");
     const templatesButton = byId("announcementTemplatesButton");
     const templates = byId("announcementTemplates");
+    const mediaTools = byId("announcementMediaTools");
     const mic = byId("recordAnnouncement");
+    const camera = byId("announcementCameraButton");
     const photos = byId("attachAnnouncementPhoto");
     const photoInput = byId("announcementPhotoInput");
+    const cameraInput = byId("announcementCameraInput");
+    const cameraDialog = byId("announcementCameraDialog");
+    const cameraPreview = byId("announcementCameraPreview");
+    const cameraStatus = byId("announcementCameraStatus");
+    const capturePhoto = byId("captureAnnouncementPhoto");
     const preview = byId("announcementDraftMedia");
     const status = byId("announcementFormStatus");
-    const controls = [draft, priorityButton, templatesButton, photos, photoInput, cancel];
     const blobs = new Map();
     const urls = new Map();
     let existingMedia = {};
@@ -30,46 +36,40 @@ export function initializeAnnouncementComposer(uid) {
     let recorder;
     let waitingForMic = false;
     let saving = false;
-    let important = false;
+    let cameraStream;
+    let cameraSession = 0;
 
     editor.hidden = false;
 
-    function setPriority(value) {
-        important = value;
-        priorityButton.setAttribute("aria-label", value ? "Important announcement" : "Normal importance");
-        priorityButton.title = value ? "Important announcement" : "Normal importance";
-        priorityButton.dataset.important = String(value);
-        priorityButton.setAttribute("aria-pressed", String(value));
-    }
-
-    function setRecording(value) {
-        mic.dataset.recording = String(value);
-        mic.setAttribute("aria-label", value ? "Stop recording" : "Record voice message");
-        mic.title = value ? "Stop recording" : "Record voice message";
-    }
-
-    function setSubmitMode(isEditing) {
-        submit.setAttribute("aria-label", isEditing ? "Save announcement changes" : "Publish announcement");
-        submit.title = isEditing ? "Save announcement changes" : "Publish announcement";
-    }
-
-    function parseDraft() {
-        const value = draft.value.trim();
-        const separator = value.indexOf("\n");
-        if (separator < 0) return { title: value, message: "" };
-        return { title: value.slice(0, separator).trim(), message: value.slice(separator + 1).trim() };
-    }
-
-    function refreshControls() {
-        submit.disabled = saving || Boolean(recorder) || waitingForMic;
-        mic.disabled = saving || waitingForMic;
-        for (const control of controls) control.disabled = saving;
-        cancel.hidden = !editing && !draft.value && !important && !blobs.size && !recorder && !waitingForMic;
+    function resizeDraft() {
+        draft.style.height = "auto";
+        draft.style.height = Math.min(draft.scrollHeight, 150) + "px";
     }
 
     function showTemplates(open) {
         templates.hidden = !open;
         templatesButton.setAttribute("aria-expanded", String(open));
+    }
+
+    function refreshControls() {
+        const hasText = Boolean(draft.value.length);
+        const hasMedia = Boolean(blobs.size || Object.keys(existingMedia).length);
+        const recording = Boolean(recorder);
+        const busy = saving || waitingForMic;
+        templatesButton.hidden = hasText || hasMedia || recording;
+        mediaTools.hidden = hasText || hasMedia;
+        if (recording) mediaTools.hidden = false;
+        camera.hidden = photos.hidden = recording;
+        submit.hidden = !(hasText || hasMedia) || recording;
+        submit.disabled = busy || recording;
+        draft.disabled = busy || recording;
+        for (const control of [templatesButton, camera, photos, photoInput, cameraInput, cancel]) control.disabled = busy || recording;
+        mic.disabled = busy;
+        cancel.hidden = !editing;
+        mic.dataset.recording = String(recording);
+        mic.setAttribute("aria-label", recording ? "Stop recording" : "Record voice message");
+        mic.title = recording ? "Stop recording" : "Record voice message";
+        if (templatesButton.hidden) showTemplates(false);
     }
 
     function renderDraftMedia() {
@@ -80,7 +80,6 @@ export function initializeAnnouncementComposer(uid) {
             if (oldUrl) URL.revokeObjectURL(oldUrl);
             urls.delete(kind);
             if (!blob && !existingMedia[kind]) continue;
-
             const row = document.createElement("div");
             row.className = "announcement-actions announcement-draft-attachment";
             const label = document.createElement("span");
@@ -99,7 +98,7 @@ export function initializeAnnouncementComposer(uid) {
             remove.type = "button";
             remove.textContent = "Remove";
             remove.addEventListener("click", () => {
-                if (saving) return;
+                if (saving || recorder || waitingForMic) return;
                 blobs.delete(kind);
                 delete existingMedia[kind];
                 renderDraftMedia();
@@ -111,38 +110,44 @@ export function initializeAnnouncementComposer(uid) {
         preview.replaceChildren(...items);
     }
 
+    function stopCamera() {
+        cameraSession++;
+        cameraStream?.getTracks().forEach((track) => track.stop());
+        cameraStream = undefined;
+        cameraPreview.srcObject = null;
+        capturePhoto.disabled = true;
+    }
+
     function reset() {
-        if (recorder?.state === "recording") {
+        if (recorder) {
             recorder.onstop = null;
+            recorder.onerror = null;
             recorder.stream.getTracks().forEach((track) => track.stop());
-            recorder.stop();
+            if (recorder.state !== "inactive") recorder.stop();
         }
         recorder = undefined;
-        setRecording(false);
         form.reset();
         heading.textContent = "New announcement";
-        setSubmitMode(false);
         editing = undefined;
         existingMedia = {};
         blobs.clear();
         status.textContent = "";
-        setPriority(false);
         showTemplates(false);
         renderDraftMedia();
+        resizeDraft();
         refreshControls();
     }
 
     function edit(announcement) {
         if (saving || recorder || waitingForMic || !canEditAnnouncement(announcement, uid)) return;
-        if ((draft.value || blobs.size) && !window.confirm("Discard the current draft?")) return;
+        if ((draft.value || blobs.size || editing) && !window.confirm("Discard the current draft?")) return;
         reset();
         editing = announcement;
-        draft.value = `${announcement.title}\n${announcement.message}`.trimEnd();
+        draft.value = announcementDraftText(announcement);
         existingMedia = { ...announcement.media };
-        setPriority(Boolean(announcement.important));
         heading.textContent = "Edit announcement";
-        setSubmitMode(true);
         renderDraftMedia();
+        resizeDraft();
         refreshControls();
         draft.focus();
     }
@@ -152,23 +157,25 @@ export function initializeAnnouncementComposer(uid) {
         button.type = "button";
         button.textContent = templateTitle;
         button.addEventListener("click", () => {
-            if (saving) return;
+            if (saving || recorder || waitingForMic) return;
             if (draft.value && !window.confirm("Replace the current draft with this template?")) return;
-            draft.value = `${templateTitle}\n${text}`;
+            draft.value = templateTitle + "\n" + text;
             showTemplates(false);
+            resizeDraft();
             refreshControls();
             draft.focus();
         });
         templates.append(button);
     }
     templatesButton.addEventListener("click", () => showTemplates(templates.hidden));
-    priorityButton.addEventListener("click", () => { setPriority(!important); refreshControls(); });
-    form.addEventListener("input", refreshControls);
-    cancel.addEventListener("click", () => { if (!waitingForMic) reset(); });
-    photos.addEventListener("click", () => photoInput.click());
-    photoInput.addEventListener("change", () => {
-        const file = photoInput.files[0];
-        photoInput.value = "";
+    draft.addEventListener("focus", () => { draft.placeholder = ""; });
+    draft.addEventListener("blur", () => { draft.placeholder = "Type something..."; });
+    draft.addEventListener("input", () => { resizeDraft(); refreshControls(); });
+    cancel.addEventListener("click", () => {
+        if (!saving && !recorder && !waitingForMic && window.confirm("Discard this edit?")) reset();
+    });
+
+    function stagePhoto(file) {
         if (!file) return;
         if (!imageTypes.has(file.type) || !file.size || file.size > 10 * 1024 * 1024) {
             status.textContent = "Choose a JPG, PNG, WebP, or GIF up to 10 MB.";
@@ -178,6 +185,69 @@ export function initializeAnnouncementComposer(uid) {
         status.textContent = "";
         renderDraftMedia();
         refreshControls();
+    }
+
+    photos.addEventListener("click", () => photoInput.click());
+    for (const input of [photoInput, cameraInput]) {
+        input.addEventListener("change", () => {
+            const file = input.files[0];
+            input.value = "";
+            stagePhoto(file);
+        });
+    }
+
+    camera.addEventListener("click", async () => {
+        if (!cameraDialog.showModal) {
+            cameraInput.click();
+            return;
+        }
+        cameraStatus.textContent = "Opening camera…";
+        cameraDialog.showModal();
+        const session = ++cameraSession;
+        if (!navigator.mediaDevices?.getUserMedia) {
+            cameraStatus.textContent = "Camera preview is unavailable. Try the device camera.";
+            return;
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+            if (session !== cameraSession || !cameraDialog.open) {
+                stream.getTracks().forEach((track) => track.stop());
+                return;
+            }
+            cameraStream = stream;
+            cameraPreview.srcObject = stream;
+            await cameraPreview.play();
+            if (session !== cameraSession) return;
+            capturePhoto.disabled = false;
+            cameraStatus.textContent = "";
+        } catch {
+            if (session !== cameraSession) return;
+            stopCamera();
+            cameraStatus.textContent = "Could not open the camera. Check permission or try the device camera.";
+        }
+    });
+    cameraDialog.addEventListener("close", stopCamera);
+    byId("closeAnnouncementCamera").addEventListener("click", () => cameraDialog.close());
+    byId("useDeviceCamera").addEventListener("click", () => {
+        cameraDialog.close();
+        cameraInput.click();
+    });
+    capturePhoto.addEventListener("click", () => {
+        if (!cameraPreview.videoWidth || !cameraPreview.videoHeight) return;
+        const canvas = document.createElement("canvas");
+        canvas.width = cameraPreview.videoWidth;
+        canvas.height = cameraPreview.videoHeight;
+        canvas.getContext("2d").drawImage(cameraPreview, 0, 0);
+        const session = cameraSession;
+        canvas.toBlob((blob) => {
+            if (session !== cameraSession || !cameraDialog.open) return;
+            if (!blob) {
+                cameraStatus.textContent = "Could not capture the photo. Try again.";
+                return;
+            }
+            stagePhoto(blob);
+            cameraDialog.close();
+        }, "image/jpeg", 0.9);
     });
 
     mic.addEventListener("click", async () => {
@@ -195,7 +265,9 @@ export function initializeAnnouncementComposer(uid) {
         let stream;
         try {
             stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const capture = new MediaRecorder(stream);
+            const supported = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"]
+                .find((type) => MediaRecorder.isTypeSupported(type));
+            const capture = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
             const chunks = [];
             capture.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
             capture.onstop = () => {
@@ -204,7 +276,6 @@ export function initializeAnnouncementComposer(uid) {
                 const type = (capture.mimeType || chunks[0]?.type || "audio/webm").split(";")[0].replace(/^video\//, "audio/");
                 if (chunks.length) blobs.set("audio", new Blob(chunks, { type }));
                 recorder = undefined;
-                setRecording(false);
                 status.textContent = chunks.length ? "" : "No audio was recorded.";
                 renderDraftMedia();
                 refreshControls();
@@ -212,13 +283,11 @@ export function initializeAnnouncementComposer(uid) {
             capture.onerror = () => {
                 stream.getTracks().forEach((track) => track.stop());
                 recorder = undefined;
-                setRecording(false);
                 status.textContent = "Could not finish recording. Try again.";
                 refreshControls();
             };
             capture.start(1000);
             recorder = capture;
-            setRecording(true);
             status.textContent = "Recording…";
         } catch {
             stream?.getTracks().forEach((track) => track.stop());
@@ -229,24 +298,18 @@ export function initializeAnnouncementComposer(uid) {
         }
     });
 
-    form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        if (submit.disabled) return;
+    async function send(important) {
+        if (saving || recorder || waitingForMic) return;
         if (editing && !canEditAnnouncement(editing, uid)) {
             status.textContent = "The 24-hour editing window has closed.";
             return;
         }
-
-        const content = { ...parseDraft(), important };
-        if (content.title.length > 120 || content.message.length > 2000) {
-            status.textContent = "Keep the title under 120 characters and the announcement under 2,000 characters.";
+        const kinds = [...new Set([...Object.keys(existingMedia), ...blobs.keys()])];
+        const content = announcementContent(draft.value, kinds, important || Boolean(editing?.important));
+        if (content.message.length > 2000 || (!content.message && !kinds.length)) {
+            status.textContent = "Enter a message, photo, or voice recording up to 2,000 characters.";
             return;
         }
-        if (!content.title || (!content.message && !blobs.size && !Object.keys(existingMedia).length)) {
-            status.textContent = "Enter a title and add a message, photo, or recording.";
-            return;
-        }
-
         saving = true;
         refreshControls();
         status.textContent = "Saving…";
@@ -268,15 +331,20 @@ export function initializeAnnouncementComposer(uid) {
         } catch (error) {
             void unloadAnnouncementMedia(uploaded);
             console.error("Announcement save failed", stage, error.code || "unknown");
-            status.textContent = `Could not save the ${stage}. ${describeFirebaseFailure(error)}`;
+            status.textContent = "Could not save the " + stage + ". " + describeFirebaseFailure(error);
         } finally {
             saving = false;
             refreshControls();
         }
-    });
+    }
 
+    bindAnnouncementSend(submit, send);
+    form.addEventListener("submit", (event) => { event.preventDefault(); if (!submit.hidden && !submit.disabled) void send(false); });
     window.addEventListener("pagehide", (event) => {
-        if (!event.persisted) recorder?.stream.getTracks().forEach((track) => track.stop());
+        if (event.persisted) return;
+        stopCamera();
+        recorder?.stream.getTracks().forEach((track) => track.stop());
+        for (const url of urls.values()) URL.revokeObjectURL(url);
     });
     refreshControls();
     return { edit, closeIfEditing: (id) => { if (!saving && editing?.id === id) reset(); } };

@@ -32,6 +32,7 @@ const draftCount = byId("attendance-draft-count");
 const cancelButton = byId("cancel-attendance");
 const saveButton = byId("save-attendance");
 const bulkAttendance = byId("attendance-bulk");
+const bulkField = byId("attendance-bulk-field");
 const unmarkedOption = bulkAttendance.querySelector('[value="unmarked"]');
 const maxChanges = 400;
 
@@ -54,7 +55,8 @@ function makeRows({ members, records }, selectedDate, canEditPark) {
         const record = recordByMember.get(member.uid);
         const firstDay = joinedOn(member.joinedAt);
         if (record || !firstDay || firstDay <= selectedDate) {
-            rows.push({ member, record, editable: canEditPark(member.park || record?.park) });
+            rows.push({ member, record, editable: canEditPark(member.park || record?.park)
+                && (!record?.park || canEditPark(record.park)) });
         }
         recordByMember.delete(member.uid);
     }
@@ -65,12 +67,16 @@ function makeRows({ members, records }, selectedDate, canEditPark) {
             memberId: record.memberId,
             park: record.park
         };
-        rows.push({ member, record, editable: canEditPark(record.park) });
+        rows.push({ member, record, editable: canEditPark(record.park, true) });
     }
     return rows.sort((a, b) => a.member.fullName.localeCompare(b.member.fullName));
 }
 
 function renderSummary(rows) {
+    const day = new Date(selectedSummaryDate() + "T12:00:00+05:30");
+    byId("attendance-summary-date").textContent = new Intl.DateTimeFormat("en-IN", {
+        day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata"
+    }).format(day) + " · IST";
     const counts = { present: 0, absent: 0, unmarked: 0 };
     for (const { record } of rows) {
         const status = getAttendanceStatus(record);
@@ -81,6 +87,10 @@ function renderSummary(rows) {
         byId(`attendance-${status}`).textContent = count;
     }
     byId("attendance-total").textContent = rows.length;
+}
+
+function selectedSummaryDate() {
+    return date.value || getSessionDate();
 }
 
 function appendText(parent, tag, text, className) {
@@ -142,6 +152,7 @@ function openAttendance(user) {
         locationSelect.disabled = editing;
         refreshButton.disabled = loading || editing;
         markButton.hidden = editing || !canMark;
+        bulkField.hidden = !editing;
         summary.hidden = !loaded;
         editBar.hidden = !editing;
         cancelButton.disabled = saving;
@@ -267,8 +278,9 @@ function openAttendance(user) {
                 parkScoped ? Promise.resolve([]) : listLocations().catch(() => null)
             ]);
             if (ticket !== requestId) return;
-            const canEditPark = (park) => administrator
-                || (Boolean(user.park) && park === user.park && selectedDate === getSessionDate());
+            const canEditPark = (park, savedOnly = false) => administrator
+                || (!savedOnly && Boolean(user.park) && park === user.park
+                    && (user.role === "host" || selectedDate === getSessionDate()));
             rows = makeRows(data, selectedDate, canEditPark);
             configuredLocations = locations;
             updateLocations(data);
@@ -308,16 +320,7 @@ function openAttendance(user) {
 
     markButton.addEventListener("click", () => {
         editing = true;
-        const defaults = filterRows(scopedRows()).filter(({ record, editable }) => (
-            editable && getAttendanceStatus(record) !== "absent"
-        ));
-        if (defaults.length <= maxChanges) {
-            for (const { member } of defaults) draft.set(member.uid, "absent");
-        }
         updateDraftCount();
-        if (defaults.length > maxChanges) {
-            draftCount.textContent = `Over ${maxChanges} rows match. Cancel and narrow the filters before choosing Mark attendance again.`;
-        }
         renderRows();
         list.querySelector(".attendance-toggle")?.focus();
     });

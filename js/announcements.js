@@ -4,6 +4,7 @@ import {
     subscribeToAnnouncements, unloadAnnouncementMedia
 } from "./announcement-data.js";
 import { initializeAnnouncementComposer } from "./announcement-composer.js";
+import { isInlineAnnouncement } from "./announcement-draft.js";
 import { announcementReactions, canEditAnnouncement, isPinned, sortAnnouncements } from "./announcement-options.js";
 import { getSessionDate, SESSION_TIME_ZONE } from "./date.js";
 import { checkSession, goToPage } from "./session.js";
@@ -311,6 +312,7 @@ function initializeAnnouncements(user) {
                     time.textContent = dateFormat.format(date);
                 }
                 title.textContent = announcement.title;
+                title.hidden = isInlineAnnouncement(announcement);
                 message.textContent = announcement.message;
                 message.hidden = !announcement.message;
                 const canManage = canPublish && (user.role === "admin" || announcement.createdBy === uid);

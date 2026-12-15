@@ -21,7 +21,11 @@
             <a class="back-button" href="../index.html" aria-label="Back to home">←</a>
             <h1>Yoga Abhyas</h1>
         </header>
-        <p class="yoga-instruction">Click an asana to see its tutorial video.</p>
+        <p class="yoga-instruction">Select an asana card to see its tutorial video.</p>
+        <label class="asana-search">Search asanas
+            <input id="asanaSearch" type="search" placeholder="Search by asana name" autocomplete="off">
+        </label>
+        <p id="asanaSearchStatus" class="video-status" role="status"></p>
         <p id="yogaStatus" class="video-status" role="status">Loading asanas…</p>
         <button id="editAsanas" class="yoga-action" type="button" hidden>Edit asana cards</button>
         <div id="asanaList" class="yoga-library"></div>
@@ -29,11 +33,10 @@
 
     <template id="asanaTemplate">
         <article class="asana">
-            <button class="asana-name" type="button"></button>
+            <button class="asana-open" type="button"><span class="asana-name"></span></button>
             <p class="asana-empty" hidden>This asan’s video hasn’t been uploaded yet.</p>
             <div class="asana-actions" hidden>
                 <button class="asana-upload" type="button">Upload video</button>
-                <button class="asana-delete-video" type="button" hidden>Delete my video</button>
                 <input class="asana-file" type="file" accept="video/mp4,video/webm,video/quicktime" hidden>
             </div>
         </article>
@@ -43,7 +46,11 @@
         <form method="dialog"><button class="asana-dialog-close" aria-label="Close video">×</button></form>
         <h2 id="asanaVideoTitle"></h2>
         <video id="asanaVideo" controls playsinline></video>
-        <a id="downloadAsanaVideo" class="yoga-action" download>Download video</a>
+        <div class="yoga-actions-row asana-video-actions">
+            <a id="downloadAsanaVideo" class="yoga-action" download>Download video</a>
+            <button id="deleteAsanaVideo" class="yoga-action" type="button" hidden>Delete video</button>
+        </div>
+        <p id="asanaVideoStatus" role="status"></p>
     </dialog>
 
     <dialog id="asanaEditor" class="asana-dialog asana-editor" aria-labelledby="asanaEditorTitle">

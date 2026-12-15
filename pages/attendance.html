@@ -35,6 +35,7 @@
         <div id="attendance-content" hidden>
             <section class="attendance-summary-section" aria-labelledby="attendance-summary-title">
                 <h2 id="attendance-summary-title">Summary</h2>
+                <p id="attendance-summary-date" class="attendance-summary-date"></p>
                 <dl id="attendance-totals" class="attendance-summary">
                     <div class="summary-item">
                         <dt>Present</dt>
@@ -66,7 +67,7 @@
                         <option value="">All Locations</option>
                     </select>
                 </label>
-                <label class="attendance-field">
+                <label id="attendance-bulk-field" class="attendance-field" hidden>
                     Bulk attendance
                     <select id="attendance-bulk" disabled>
                         <option value="">Choose an action</option>
