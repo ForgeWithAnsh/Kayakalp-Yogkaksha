@@ -410,23 +410,6 @@ service cloud.firestore {
                 && request.resource.data.photoDataUrl.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*');
         }
 
-        match /siteSettings/greeting {
-            allow get: if isApproved();
-            allow create, update: if hasRole(['admin'])
-                && request.resource.data.keys().hasOnly(['mode', 'text', 'fontFamily', 'color', 'fontSize', 'imageDataUrl'])
-                && request.resource.data.mode in ['text', 'image']
-                && textBetween(request.resource.data.text, 0, 240)
-                && request.resource.data.fontFamily in ['serif', 'sans', 'rounded']
-                && request.resource.data.color.matches('#[0-9a-fA-F]{6}')
-                && request.resource.data.fontSize is int
-                && request.resource.data.fontSize >= 22 && request.resource.data.fontSize <= 64
-                && (request.resource.data.imageDataUrl == ''
-                    || (textBetween(request.resource.data.imageDataUrl, 24, 47000)
-                        && request.resource.data.imageDataUrl.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*')))
-                && ((request.resource.data.mode == 'text' && request.resource.data.text.size() > 0)
-                    || (request.resource.data.mode == 'image' && request.resource.data.imageDataUrl != ''));
-        }
-
         match /rolePermissions/config {
             allow get: if isApproved();
             allow create, update: if hasRole(['admin'])

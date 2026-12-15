@@ -379,7 +379,7 @@
 }
 .settings-control-grid a:hover { border-color: var(--yoga-green); }
 .settings-control-grid span, .settings-help { color: var(--yoga-muted); font-size: .88rem; font-weight: 400; }
-.settings-appearance-form, .settings-appearance-options, #greetingImageOptions {
+.settings-appearance-form, .settings-appearance-options {
     display: grid;
     gap: 8px;
 }
@@ -401,5 +401,4 @@
 }
 .settings-appearance-form .settings-button { margin: 0; }
 .settings-logo-preview { width: 80px; height: 80px; object-fit: contain; border-radius: 12px; }
-.settings-greeting-preview { max-width: min(100%, 480px); max-height: 180px; object-fit: contain; border-radius: 10px; }
 .settings-content [hidden] { display: none !important; }

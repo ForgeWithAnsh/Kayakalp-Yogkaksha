@@ -93,30 +93,6 @@
                 <button class="settings-button" type="submit" disabled>Save logo</button>
                 <p id="brandingStatus" role="status"></p>
             </form>
-            <form id="greetingForm" class="settings-appearance-form">
-                <h3>Home greeting</h3>
-                <label for="greetingMode">Display</label>
-                <select id="greetingMode"><option value="text">Text</option><option value="image">Image</option></select>
-                <label for="greetingText">Greeting text</label>
-                <input id="greetingText" maxlength="240" required>
-                <p class="settings-help">Use {name} for the member’s first name and {greeting} for the time of day.</p>
-                <div id="greetingTextOptions" class="settings-appearance-options">
-                    <label for="greetingFont">Font</label>
-                    <select id="greetingFont"><option value="serif">Serif</option><option value="sans">Sans serif</option><option value="rounded">Rounded</option></select>
-                    <label for="greetingColor">Text color</label>
-                    <input id="greetingColor" type="color" value="#143b2a">
-                    <label for="greetingSize">Text size in pixels</label>
-                    <input id="greetingSize" type="number" min="22" max="64" step="1" value="48" required>
-                </div>
-                <div id="greetingImageOptions" hidden>
-                    <label for="greetingImage">Greeting image</label>
-                    <input id="greetingImage" type="file" accept="image/jpeg,image/png,image/webp">
-                    <img id="greetingPreview" class="settings-greeting-preview" alt="Greeting image preview" hidden>
-                </div>
-                <button class="settings-button" type="submit" disabled>Save greeting</button>
-                <button id="resetGreeting" class="settings-button" type="button" disabled>Restore standard greeting</button>
-                <p id="greetingStatus" role="status"></p>
-            </form>
         </section>
 
         <section class="settings-section" id="adminSettings" hidden>

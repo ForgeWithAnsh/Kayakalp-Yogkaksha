@@ -165,88 +165,19 @@ async function initializePermissionEditor() {
     matrix.after(save);
 }
 
-async function prepareGreetingImage(file) {
-    if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
-        throw new Error("Choose a JPG, PNG or WebP image up to 10 MB.");
-    }
-    const bitmap = await createImageBitmap(file);
-    try {
-        const scale = Math.min(1, 900 / bitmap.width, 300 / bitmap.height);
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-        const context = canvas.getContext("2d");
-        context.fillStyle = "#fff";
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        for (const quality of [0.85, 0.7, 0.55, 0.4, 0.25]) {
-            const image = canvas.toDataURL("image/jpeg", quality);
-            if (image.length <= 47000) return image;
-        }
-        throw new Error("This image is too detailed. Choose a simpler image.");
-    } finally { bitmap.close(); }
-}
-
 async function initializeHomeAppearance() {
-    const byId = (id) => document.getElementById(id);
-    const brandingForm = byId("brandingForm");
-    const logoFile = byId("brandingFile");
-    const logoPreview = byId("brandingPreview");
-    const logoStatus = byId("brandingStatus");
-    const form = byId("greetingForm");
-    const mode = byId("greetingMode");
-    const text = byId("greetingText");
-    const font = byId("greetingFont");
-    const color = byId("greetingColor");
-    const size = byId("greetingSize");
-    const imageFile = byId("greetingImage");
-    const preview = byId("greetingPreview");
-    const status = byId("greetingStatus");
-    const save = form.querySelector('[type="submit"]');
+    const brandingForm = document.getElementById("brandingForm");
+    const logoFile = document.getElementById("brandingFile");
+    const logoPreview = document.getElementById("brandingPreview");
+    const logoStatus = document.getElementById("brandingStatus");
     const logoSave = brandingForm.querySelector('[type="submit"]');
-    const reset = byId("resetGreeting");
-    let imageData = "";
-    let imageRequest = 0;
-    let preparing = false;
-    let loaded = false;
-    const defaults = { mode: "text", text: "{greeting}, {name}", fontFamily: "serif", color: "#143b2a", fontSize: 48, imageDataUrl: "" };
-
-    function updateMode() {
-        byId("greetingTextOptions").hidden = mode.value !== "text";
-        byId("greetingImageOptions").hidden = mode.value !== "image";
-        size.disabled = mode.value !== "text";
-        save.disabled = preparing || !loaded;
-    }
-    function populate(value) {
-        mode.value = value.mode || "text";
-        text.value = value.text || defaults.text;
-        font.value = value.fontFamily || defaults.fontFamily;
-        color.value = value.color || defaults.color;
-        size.value = value.fontSize || defaults.fontSize;
-        imageData = value.imageDataUrl || "";
-        preview.hidden = !imageData;
-        if (imageData) preview.src = imageData;
-        else preview.removeAttribute("src");
-        imageFile.value = "";
-        updateMode();
-    }
-    populate(defaults);
     try {
-        const [branding, greeting] = await Promise.all([
-            getDoc(doc(db, "siteSettings", "branding")),
-            getDoc(doc(db, "siteSettings", "greeting"))
-        ]);
+        const branding = await getDoc(doc(db, "siteSettings", "branding"));
         const logo = branding.data()?.photoDataUrl;
         if (logo) { logoPreview.src = logo; logoPreview.hidden = false; }
-        if (greeting.exists()) populate({ ...defaults, ...greeting.data() });
-        loaded = true;
         logoSave.disabled = false;
-        reset.disabled = false;
-        updateMode();
     } catch {
-        status.textContent = "Could not load the current appearance settings. Reload before saving.";
-        save.disabled = true;
-        brandingForm.querySelector('[type="submit"]').disabled = true;
+        logoStatus.textContent = "Could not load the organization logo. Reload before saving.";
         return;
     }
 
@@ -269,52 +200,4 @@ async function initializeHomeAppearance() {
         } finally { button.disabled = false; }
     });
 
-    mode.addEventListener("change", updateMode);
-    imageFile.addEventListener("change", async () => {
-        const request = ++imageRequest;
-        if (!imageFile.files[0]) return;
-        preparing = true;
-        updateMode();
-        status.textContent = "Preparing image…";
-        try {
-            const image = await prepareGreetingImage(imageFile.files[0]);
-            if (request !== imageRequest) return;
-            imageData = image;
-            preview.src = image;
-            preview.hidden = false;
-            status.textContent = "Image ready to save.";
-        } catch (error) {
-            if (request !== imageRequest) return;
-            imageFile.value = "";
-            status.textContent = error.message || "Could not prepare this image.";
-        } finally {
-            if (request === imageRequest) { preparing = false; updateMode(); }
-        }
-    });
-    reset.addEventListener("click", () => {
-        imageRequest++;
-        preparing = false;
-        populate(defaults);
-        status.textContent = "Standard greeting selected. Save to apply it.";
-    });
-    form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        if (preparing) return;
-        if (mode.value === "image" && !imageData) {
-            status.textContent = "Choose a greeting image first.";
-            imageFile.focus();
-            return;
-        }
-        const greeting = {
-            mode: mode.value, text: text.value.trim(), fontFamily: font.value,
-            color: color.value, fontSize: Number(size.value), imageDataUrl: imageData
-        };
-        save.disabled = true;
-        status.textContent = "Saving greeting…";
-        try {
-            await setDoc(doc(db, "siteSettings", "greeting"), greeting);
-            status.textContent = "Home greeting saved.";
-        } catch { status.textContent = "Could not save the greeting. Try again."; }
-        finally { updateMode(); }
-    });
 }

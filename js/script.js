@@ -93,34 +93,6 @@ function showGreeting(user) {
     date.textContent = dayFormatter.format(now);
 }
 
-function watchHomeGreeting(user) {
-    const heading = byId("cardTitle");
-    return onSnapshot(doc(db, "siteSettings", "greeting"), (snapshot) => {
-        const settings = snapshot.data();
-        showGreeting(user);
-        heading.removeAttribute("style");
-        if (!settings) return;
-        const name = (user.fullName?.trim() || "Yoga member").split(/\s+/)[0];
-        const greeting = getGreeting(getSessionHour());
-        const text = (settings.text || "{greeting}, {name}").replaceAll("{name}", name).replaceAll("{greeting}", greeting);
-        if (settings.mode === "image" && settings.imageDataUrl?.startsWith("data:image/jpeg;base64,")) {
-            const image = document.createElement("img");
-            image.src = settings.imageDataUrl;
-            image.alt = text;
-            image.className = "home-greeting-image";
-            heading.replaceChildren(image);
-            return;
-        }
-        heading.textContent = text;
-        const fonts = { serif: "var(--yoga-serif)", sans: "var(--yoga-sans)", rounded: "ui-rounded, system-ui, sans-serif" };
-        if (fonts[settings.fontFamily]) heading.style.fontFamily = fonts[settings.fontFamily];
-        if (/^#[0-9a-f]{6}$/i.test(settings.color || "")) heading.style.color = settings.color;
-        if (Number.isInteger(settings.fontSize) && settings.fontSize >= 22 && settings.fontSize <= 64) {
-            heading.style.fontSize = `clamp(22px, 5.4vw, ${settings.fontSize}px)`;
-        }
-    }, (error) => console.warn("Could not load home greeting", error));
-}
-
 async function initializeBrandPhoto(user) {
     const button = byId("brandPhotoButton");
     const input = byId("brandPhotoInput");
@@ -312,7 +284,6 @@ async function initializeHome() {
 
     setupNavigation();
     showGreeting(user);
-    const stopHomeGreeting = watchHomeGreeting(user);
     const stopWellnessSession = watchHomeWellnessSession();
     let stopDashboardAttendance;
     if (dashboard) {
@@ -326,7 +297,6 @@ async function initializeHome() {
         if (!event.persisted) {
             stopAnnouncements?.();
             stopWellnessSession?.();
-            stopHomeGreeting?.();
             stopDashboardAttendance?.();
         }
     });
