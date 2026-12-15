@@ -86,6 +86,16 @@
 .routine-drag-handle { display: grid; flex: 0 0 40px; width: 40px; height: 40px; place-items: center; padding: 8px; border: 1px solid var(--yoga-line); border-radius: 10px; background: var(--yoga-surface); color: var(--yoga-muted); cursor: grab; touch-action: none; }
 .routine-drag-handle:active { cursor: grabbing; }
 .routine-drag-handle svg { width: 19px; height: 19px; fill: currentColor; }
+.routine-reorder-help { margin: 6px 0 14px; color: var(--yoga-muted); font-size: .9rem; line-height: 1.5; }
+.routine-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
 .routine-edit-section.is-dragging, .routine-edit-asana.is-dragging { opacity: .55; outline: 2px dashed var(--yoga-green); }
 #routineList[hidden] { display: none; }
 .routine-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

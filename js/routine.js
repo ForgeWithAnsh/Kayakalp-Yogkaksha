@@ -98,6 +98,112 @@ function formatDuration(minutes) {
         .filter(Boolean).join(" ") || "0 min";
 }
 
+function enableReordering(container, itemSelector, itemName) {
+    const status = byId("routineReorderStatus");
+    let drag = null;
+    let frame = 0;
+
+    function items() {
+        return Array.from(container.children).filter((item) => item.matches(itemSelector));
+    }
+
+    function handleItem(target) {
+        const handle = target.closest(".routine-drag-handle");
+        const item = handle?.closest(itemSelector);
+        return item?.parentElement === container && item.querySelector(".routine-drag-handle") === handle
+            ? { item, handle } : null;
+    }
+
+    function announce(item) {
+        status.textContent = `${itemName} moved to position ${items().indexOf(item) + 1} of ${items().length}.`;
+    }
+
+    function moveAtPointer() {
+        if (!drag) return;
+        const { item, y } = drag;
+        const before = items().find((other) => {
+            if (other === item) return false;
+            const rect = other.getBoundingClientRect();
+            return y < rect.top + rect.height / 2;
+        }) ?? null;
+        if (item.nextElementSibling !== before) {
+            container.insertBefore(item, before);
+            announce(item);
+        }
+    }
+
+    function scrollWhileDragging() {
+        if (!drag) return;
+        const edge = 64;
+        const speed = drag.y < edge ? -Math.ceil((edge - drag.y) / 5)
+            : drag.y > window.innerHeight - edge ? Math.ceil((drag.y - window.innerHeight + edge) / 5) : 0;
+        if (speed) {
+            window.scrollBy(0, speed);
+            moveAtPointer();
+        }
+        frame = requestAnimationFrame(scrollWhileDragging);
+    }
+
+    function finish(cancelled = false) {
+        if (!drag) return;
+        const { item, handle, pointerId, originalNext } = drag;
+        drag = null;
+        cancelAnimationFrame(frame);
+        item.classList.remove("is-dragging");
+        if (cancelled) {
+            container.insertBefore(item, originalNext?.parentElement === container ? originalNext : null);
+            status.textContent = "Reordering cancelled.";
+        } else announce(item);
+        if (container.hasPointerCapture(pointerId)) container.releasePointerCapture(pointerId);
+        handle.focus({ preventScroll: true });
+    }
+
+    container.addEventListener("pointerdown", (event) => {
+        const match = handleItem(event.target);
+        if (!match || drag || !event.isPrimary || event.button !== 0) return;
+        event.preventDefault();
+        const { item, handle } = match;
+        handle.focus({ preventScroll: true });
+        drag = { item, handle, pointerId: event.pointerId, y: event.clientY, originalNext: item.nextElementSibling };
+        item.classList.add("is-dragging");
+        container.setPointerCapture(event.pointerId);
+        frame = requestAnimationFrame(scrollWhileDragging);
+    });
+    container.addEventListener("pointermove", (event) => {
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        drag.y = event.clientY;
+        moveAtPointer();
+    });
+    container.addEventListener("pointerup", (event) => {
+        if (drag?.pointerId === event.pointerId) finish();
+    });
+    container.addEventListener("pointercancel", (event) => {
+        if (drag?.pointerId === event.pointerId) finish(true);
+    });
+    container.addEventListener("lostpointercapture", (event) => {
+        if (drag?.pointerId === event.pointerId) finish(true);
+    });
+    container.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && drag) {
+            event.preventDefault();
+            finish(true);
+            return;
+        }
+        const match = handleItem(event.target);
+        if (!match || drag || !["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const ordered = items();
+        const index = ordered.indexOf(match.item);
+        const destination = event.key === "Home" ? 0 : event.key === "End" ? ordered.length - 1
+            : index + (event.key === "ArrowUp" ? -1 : 1);
+        if (destination < 0 || destination >= ordered.length || destination === index) return;
+        container.insertBefore(match.item, destination > index ? ordered[destination].nextElementSibling : ordered[destination]);
+        match.handle.focus({ preventScroll: true });
+        match.handle.scrollIntoView({ block: "nearest" });
+        announce(match.item);
+    });
+}
+
 async function initializeRoutine(user) {
     const reference = doc(db, "routines", "daily");
     const list = byId("routineList");
@@ -121,6 +227,7 @@ async function initializeRoutine(user) {
     let activeId = categories[0].id;
     let editing = false;
     let saving = false;
+    enableReordering(sections, ".routine-edit-section", "Category");
 
     function activeCategory() {
         return categories.find((category) => category.id === activeId) ?? categories[0];
@@ -176,7 +283,7 @@ async function initializeRoutine(user) {
         const row = asanaTemplate.content.firstElementChild.cloneNode(true);
         const input = row.querySelector("input");
         input.value = value;
-        row.querySelector("button").addEventListener("click", () => row.remove());
+        row.querySelector(".remove-routine-asana").addEventListener("click", () => row.remove());
         container.append(row);
     }
 
@@ -186,6 +293,7 @@ async function initializeRoutine(user) {
         section.querySelector('[name="startTime"]').value = group.startTime ?? "";
         section.querySelector('[name="endTime"]').value = group.endTime ?? "";
         const asanaList = section.querySelector(".routine-edit-asanas");
+        enableReordering(asanaList, ".routine-edit-asana", "Asana");
         const durationLabel = section.querySelector(".routine-duration");
         const updateDuration = () => {
             const start = section.querySelector('[name="startTime"]').value;

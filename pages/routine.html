@@ -34,6 +34,8 @@
 
         <form id="routineForm" class="routine-editor routine-card" hidden>
             <h2>Edit schedule</h2>
+            <p class="routine-reorder-help" id="routineReorderHelp">Drag the dotted handles to reorder categories and asanas. With a handle focused, use the up and down arrow keys.</p>
+            <p id="routineReorderStatus" class="routine-visually-hidden" role="status" aria-live="polite"></p>
             <label class="category-name-field" for="routineCategoryName">Schedule name <input id="routineCategoryName" maxlength="40" required></label>
             <button id="removeRoutineCategory" class="routine-button routine-remove" type="button">Remove this schedule</button>
             <div id="routineEditorSections" class="routine-editor-sections"></div>
@@ -51,7 +53,7 @@
     <template id="routineSectionTemplate">
         <section class="routine-edit-section">
             <header>
-                <button class="routine-drag-handle" type="button" aria-label="Hold and drag to reorder categories" title="Hold and drag to reorder">
+                <button class="routine-drag-handle" type="button" aria-label="Reorder category" aria-describedby="routineReorderHelp" title="Drag to reorder or use arrow keys">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="6" r="1.5"/><circle cx="16" cy="6" r="1.5"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/><circle cx="8" cy="18" r="1.5"/><circle cx="16" cy="18" r="1.5"/></svg>
                 </button>
                 <h3>Main category</h3>
@@ -70,7 +72,7 @@
 
     <template id="routineAsanaTemplate">
         <div class="routine-edit-asana">
-            <button class="routine-drag-handle" type="button" aria-label="Hold and drag to reorder asanas" title="Hold and drag to reorder">
+            <button class="routine-drag-handle" type="button" aria-label="Reorder asana" aria-describedby="routineReorderHelp" title="Drag to reorder or use arrow keys">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="6" r="1.5"/><circle cx="16" cy="6" r="1.5"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/><circle cx="8" cy="18" r="1.5"/><circle cx="16" cy="18" r="1.5"/></svg>
             </button>
             <label>Asana <input maxlength="120" required></label>
