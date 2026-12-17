@@ -4,7 +4,7 @@ import {
     subscribeToAnnouncements, unloadAnnouncementMedia
 } from "./announcement-data.js";
 import { initializeAnnouncementComposer } from "./announcement-composer.js";
-import { isInlineAnnouncement } from "./announcement-draft.js";
+import { isInlineAnnouncement, sanitizeAnnouncementMarkup } from "./announcement-draft.js";
 import { announcementReactions, canEditAnnouncement, isPinned, sortAnnouncements } from "./announcement-options.js";
 import { getSessionDate, SESSION_TIME_ZONE } from "./date.js";
 import { checkSession, goToPage } from "./session.js";
@@ -217,11 +217,18 @@ function initializeAnnouncements(user) {
         }
 
         function refreshLabels() {
-            labels.textContent = [
-                isPinned(announcement) && "Pinned",
-                announcement.important && "Important",
-                node.dataset.unread === "true" && "Unread"
-            ].filter(Boolean).join(" · ");
+            const items = [
+                [isPinned(announcement), "Pinned", "is-pinned"],
+                [announcement.important, "Important", "is-important"],
+                [node.dataset.unread === "true", "Unread", "is-unread"]
+            ].filter(([shown]) => shown).map(([, text, kind]) => {
+                const badge = document.createElement("span");
+                badge.className = "announcement-chip " + kind;
+                badge.textContent = text;
+                return badge;
+            });
+            labels.replaceChildren(...items);
+            labels.hidden = items.length === 0;
         }
 
         const reactionButtons = new Map();
@@ -313,7 +320,8 @@ function initializeAnnouncements(user) {
                 }
                 title.textContent = announcement.title;
                 title.hidden = isInlineAnnouncement(announcement);
-                message.textContent = announcement.message;
+                if (announcement.messageFormat === "rich1") message.innerHTML = sanitizeAnnouncementMarkup(announcement.message);
+                else message.textContent = announcement.message;
                 message.hidden = !announcement.message;
                 const canManage = canPublish && (user.role === "admin" || announcement.createdBy === uid);
                 edit.hidden = !canPublish || (user.role !== "admin" && !canEditAnnouncement(announcement, uid));

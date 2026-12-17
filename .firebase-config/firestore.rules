@@ -406,10 +406,11 @@ service cloud.firestore {
             let media = data.get('media', {});
             let pin = data.get('pinnedUntil', null);
             return data.keys().hasOnly([
-                    'title', 'message', 'important', 'createdBy', 'createdAt', 'updatedAt', 'media', 'pinnedUntil'
+                    'title', 'message', 'messageFormat', 'important', 'createdBy', 'createdAt', 'updatedAt', 'media', 'pinnedUntil'
                 ])
                 && textBetween(data.title, 1, 120)
-                && textBetween(data.message, 0, 2000)
+                && textBetween(data.message, 0, 5000)
+                && data.get('messageFormat', 'plain') in ['plain', 'rich1']
                 && media is map && media.keys().hasOnly(['image', 'audio'])
                 && (data.message.size() > 0 || media.size() > 0)
                 && (!('image' in media) || validAnnouncementMedia(media.image, data.createdBy, 'image'))

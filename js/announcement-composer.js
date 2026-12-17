@@ -2,7 +2,9 @@ import {
     createAnnouncement, unloadAnnouncementMedia, updateAnnouncement, uploadAnnouncementMedia
 } from "./announcement-data.js";
 import { announcementTemplates, canEditAnnouncement } from "./announcement-options.js";
-import { announcementContent, announcementDraftText, bindAnnouncementSend } from "./announcement-draft.js";
+import {
+    announcementContent, announcementDraftMarkup, bindAnnouncementSend, plainAnnouncementText
+} from "./announcement-draft.js";
 import { describeFirebaseFailure } from "./firebase-errors.js";
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
@@ -29,6 +31,7 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
     const capturePhoto = byId("captureAnnouncementPhoto");
     const preview = byId("announcementDraftMedia");
     const status = byId("announcementFormStatus");
+    const formatToolbar = byId("announcementFormatToolbar");
     const blobs = new Map();
     const urls = new Map();
     let existingMedia = {};
@@ -38,6 +41,7 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
     let saving = false;
     let cameraStream;
     let cameraSession = 0;
+    let savedRange;
     const canEdit = (announcement) => isAdmin || canEditAnnouncement(announcement, uid);
 
     editor.hidden = false;
@@ -53,7 +57,7 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
     }
 
     function refreshControls() {
-        const hasText = Boolean(draft.value.length);
+        const hasText = Boolean(draft.textContent.trim());
         const hasMedia = Boolean(blobs.size || Object.keys(existingMedia).length);
         const recording = Boolean(recorder);
         const busy = saving || waitingForMic;
@@ -63,7 +67,9 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
         camera.hidden = photos.hidden = recording;
         submit.hidden = !(hasText || hasMedia) || recording;
         submit.disabled = busy || recording;
-        draft.disabled = busy || recording;
+        draft.contentEditable = String(!(busy || recording));
+        draft.setAttribute("aria-disabled", String(busy || recording));
+        draft.dataset.empty = String(!draft.textContent.trim());
         for (const control of [templatesButton, camera, photos, photoInput, cameraInput, cancel]) control.disabled = busy || recording;
         mic.disabled = busy;
         cancel.hidden = !editing;
@@ -128,6 +134,9 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
         }
         recorder = undefined;
         form.reset();
+        draft.innerHTML = "";
+        formatToolbar.hidden = true;
+        savedRange = undefined;
         heading.textContent = "New announcement";
         editing = undefined;
         existingMedia = {};
@@ -141,10 +150,10 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
 
     function edit(announcement) {
         if (saving || recorder || waitingForMic || !canEdit(announcement)) return;
-        if ((draft.value || blobs.size || editing) && !window.confirm("Discard the current draft?")) return;
+        if ((draft.textContent.trim() || blobs.size || editing) && !window.confirm("Discard the current draft?")) return;
         reset();
         editing = announcement;
-        draft.value = announcementDraftText(announcement);
+        draft.innerHTML = announcementDraftMarkup(announcement);
         existingMedia = { ...announcement.media };
         heading.textContent = "Edit announcement";
         renderDraftMedia();
@@ -159,8 +168,8 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
         button.textContent = templateTitle;
         button.addEventListener("click", () => {
             if (saving || recorder || waitingForMic) return;
-            if (draft.value && !window.confirm("Replace the current draft with this template?")) return;
-            draft.value = templateTitle + "\n" + text;
+            if (draft.textContent.trim() && !window.confirm("Replace the current draft with this template?")) return;
+            draft.textContent = templateTitle + "\n" + text;
             showTemplates(false);
             resizeDraft();
             refreshControls();
@@ -169,9 +178,49 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
         templates.append(button);
     }
     templatesButton.addEventListener("click", () => showTemplates(templates.hidden));
-    draft.addEventListener("focus", () => { draft.placeholder = ""; });
-    draft.addEventListener("blur", () => { draft.placeholder = "Type something..."; });
-    draft.addEventListener("input", () => { resizeDraft(); refreshControls(); });
+    function captureDraftSelection() {
+        const selection = window.getSelection();
+        const inDraft = selection?.rangeCount && draft.contains(selection.anchorNode) && draft.contains(selection.focusNode);
+        if (inDraft && !selection.isCollapsed && selection.toString().trim()) {
+            savedRange = selection.getRangeAt(0).cloneRange();
+            formatToolbar.hidden = false;
+        } else if (!formatToolbar.contains(document.activeElement)) {
+            savedRange = undefined;
+            formatToolbar.hidden = true;
+        }
+    }
+    document.addEventListener("selectionchange", captureDraftSelection);
+    function formatSelection(kind) {
+        if (!savedRange || !draft.contains(savedRange.commonAncestorContainer)) return;
+        const range = savedRange.cloneRange();
+        if (range.collapsed || !range.toString().trim()) return;
+        const wrapper = document.createElement(kind === "bold" ? "strong"
+            : kind === "italic" ? "em" : kind === "strikethrough" ? "s" : "span");
+        if (kind === "bigger") wrapper.className = "announcement-text-bigger";
+        wrapper.append(range.extractContents());
+        range.insertNode(wrapper);
+        range.selectNodeContents(wrapper);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        savedRange = range.cloneRange();
+        draft.focus({ preventScroll: true });
+        draft.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "format" }));
+    }
+    for (const button of formatToolbar.querySelectorAll("[data-format]")) {
+        button.addEventListener("pointerdown", (event) => event.preventDefault());
+        button.addEventListener("click", () => formatSelection(button.dataset.format));
+    }
+    draft.addEventListener("input", () => {
+        if (plainAnnouncementText(draft.innerHTML).length > 2000) {
+            draft.textContent = plainAnnouncementText(draft.innerHTML).slice(0, 2000);
+            const selection = window.getSelection();
+            selection.selectAllChildren(draft);
+            selection.collapseToEnd();
+        }
+        resizeDraft();
+        refreshControls();
+    });
     cancel.addEventListener("click", () => {
         if (!saving && !recorder && !waitingForMic && window.confirm("Discard this edit?")) reset();
     });
@@ -306,8 +355,8 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
             return;
         }
         const kinds = [...new Set([...Object.keys(existingMedia), ...blobs.keys()])];
-        const content = announcementContent(draft.value, kinds, important || Boolean(editing?.important));
-        if (content.message.length > 2000 || (!content.message && !kinds.length)) {
+        const content = announcementContent(draft.innerHTML, kinds, important || Boolean(editing?.important));
+        if (content.message.length > 5000 || (!plainAnnouncementText(content.message).trim() && !kinds.length)) {
             status.textContent = "Enter a message, photo, or voice recording up to 2,000 characters.";
             return;
         }

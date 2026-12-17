@@ -38,11 +38,17 @@
             </div>
             <form id="announcementForm">
                 <div id="announcementDraftMedia"></div>
+                <div class="announcement-format-toolbar" id="announcementFormatToolbar" role="toolbar" aria-label="Format selected announcement text" hidden>
+                    <button type="button" data-format="bold" aria-label="Bold selected text" title="Bold"><strong>B</strong></button>
+                    <button type="button" data-format="italic" aria-label="Italic selected text" title="Italic"><em>I</em></button>
+                    <button type="button" data-format="strikethrough" aria-label="Strikethrough selected text" title="Strikethrough"><s>S</s></button>
+                    <button type="button" data-format="bigger" aria-label="Make selected text bigger" title="Bigger">A+</button>
+                </div>
                 <div class="announcement-compose">
                         <button class="announcement-icon-button" id="announcementTemplatesButton" type="button" aria-label="Choose a template" title="Choose a template" aria-expanded="false" aria-controls="announcementTemplates">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M8.5 12h7M8.5 15.5h7"/></svg>
                         </button>
-                    <textarea id="announcementDraft" name="draft" rows="1" maxlength="2000" aria-label="Announcement message" placeholder="Type something..."></textarea>
+                    <div id="announcementDraft" class="announcement-draft" role="textbox" aria-label="Announcement message" aria-multiline="true" aria-placeholder="Type something..." data-placeholder="Type something..." contenteditable="true"></div>
                     <div class="announcement-compose-toolbar" id="announcementMediaTools">
                         <button class="announcement-icon-button" id="announcementCameraButton" type="button" aria-label="Open camera" title="Open camera">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/></svg>
@@ -79,15 +85,13 @@
 
     <template id="announcementCardTemplate">
         <article class="announcement-card" tabindex="0" aria-haspopup="dialog">
-            <header>
+            <header class="announcement-card-header">
+                <span class="announcement-labels"></span>
                 <h2 class="announcement-title"></h2>
-                <div class="announcement-top">
-                    <span class="announcement-labels"></span>
-                    <time class="announcement-date"></time>
-                </div>
             </header>
-            <p class="announcement-message"></p>
+            <div class="announcement-message"></div>
             <div class="announcement-media"></div>
+            <footer class="announcement-card-footer"><time class="announcement-date"></time></footer>
             <div class="announcement-menu" popover="manual" role="dialog" aria-label="Announcement options">
                 <div class="announcement-menu-header">
                     <h3>Reactions</h3>
