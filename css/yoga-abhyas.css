@@ -54,13 +54,13 @@
 .asana-dialog video { display: block; width: 100%; max-height: 65vh; border-radius: 12px; background: #171717; }
 .asana-dialog > .yoga-action { margin-top: 12px; }
 .asana-editor { width: min(calc(100% - 28px), 620px); }
-.asana-editor-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #e6e9df; }
+.asana-editor-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #e6e9df; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; }
 .asana-editor-row button { min-height: 38px; padding: 6px 9px; border: 1px solid #d0d9ca; border-radius: 9px; background: #fff; color: #425a42; cursor: pointer; }
 .asana-editor-row button:disabled { opacity: .5; }
 .asana-editor-row .asana-reorder-handle { display: grid; width: 40px; height: 40px; place-items: center; padding: 8px; color: #687768; cursor: grab; touch-action: none; }
 .asana-reorder-handle:active { cursor: grabbing; }
 .asana-reorder-handle svg { width: 19px; height: 19px; fill: currentColor; }
-.asana-editor-row.is-dragging { opacity: .55; outline: 2px dashed #55795a; }
+.asana-editor-row.is-dragging { opacity: .55; outline: 2px dashed #55795a; cursor: grabbing; }
 .asana-reordering, .asana-reordering * { user-select: none !important; -webkit-user-select: none !important; }
 .asana-add-field { display: grid; gap: 6px; margin-top: 16px; font-weight: 600; }
 .asana-add-field input { min-height: 42px; padding: 8px 10px; border: 1px solid #c8cfbf; border-radius: 10px; font: inherit; }

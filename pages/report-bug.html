@@ -28,6 +28,10 @@
                 <p id="reportPageDescription">Tell us what happened so we can help.</p>
             </div>
         </header>
+        <section id="submitIssueSection" class="report-panel" hidden>
+            <h2>Have an issue?</h2>
+            <button id="openReportForm" class="report-primary report-launch" type="button">Click here to submit your issue report</button>
+        </section>
         <section id="reportFormSection" class="report-panel" aria-labelledby="reportFormTitle" hidden>
             <h2 id="reportFormTitle">New report</h2>
             <form id="issueReportForm">
@@ -67,7 +71,10 @@
                     <img id="screenshotPreview" class="report-preview" alt="Selected screenshot" hidden>
                 </div>
                 <p id="reportFormStatus" class="report-feedback" role="status"></p>
-                <button id="submitButton" class="report-primary" type="submit" disabled>Send report</button>
+                <div class="report-ticket-actions">
+                    <button id="backToReportsButton" class="report-secondary" type="button">Back to reports</button>
+                    <button id="submitButton" class="report-primary" type="submit" disabled>Send report</button>
+                </div>
             </form>
         </section>
         <section id="myReportsSection" class="report-panel" aria-labelledby="myReportsTitle" hidden>
@@ -83,6 +90,12 @@
             <div id="adminIssuesList" class="report-list"></div>
         </section>
     </main>
+    <dialog id="reportSubmittedDialog" class="report-confirmation" aria-labelledby="reportSubmittedTitle">
+        <h2 id="reportSubmittedTitle">Issue report submitted</h2>
+        <dl id="reportSubmittedDetails" class="report-confirmation-details"></dl>
+        <p>Your report will now be checked. We’ll notify you when the issue is resolved.</p>
+        <button id="closeReportSubmittedDialog" class="report-primary" type="button">Okay</button>
+    </dialog>
     <script type="module" src="../js/report-bug.js"></script>
 </body>
 </html>

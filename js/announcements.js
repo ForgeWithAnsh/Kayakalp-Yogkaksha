@@ -122,9 +122,16 @@ function initializeAnnouncements(user) {
     const authorExperience = document.getElementById("announcementAuthorExperience");
     const authorIntroduction = document.getElementById("announcementAuthorIntroduction");
     const authorStatus = document.getElementById("announcementAuthorStatus");
+    const imageDialog = document.getElementById("announcementImageDialog");
+    const imageDialogImage = document.getElementById("announcementImageDialogImage");
+    const imageDialogStatus = document.getElementById("announcementImageStatus");
     document.getElementById("closeAnnouncementAuthor").addEventListener("click", () => authorDialog.close());
     authorDialog.addEventListener("click", (event) => {
         if (event.target === authorDialog) authorDialog.close();
+    });
+    document.getElementById("closeAnnouncementImage").addEventListener("click", () => imageDialog.close());
+    imageDialog.addEventListener("click", (event) => {
+        if (event.target === imageDialog) imageDialog.close();
     });
     const marking = new Set();
     let announcements = [];
@@ -236,16 +243,38 @@ function initializeAnnouncements(user) {
 
         function clearMedia() {
             mediaGeneration++;
+            if (imageDialog.open && imageDialogImage.dataset.announcementId === id) imageDialog.close();
             for (const url of urls) URL.revokeObjectURL(url);
             urls.clear();
             media.replaceChildren();
+        }
+
+        async function openFullImage(path, generation) {
+            imageDialogImage.hidden = true;
+            imageDialogImage.dataset.announcementId = id;
+            imageDialogStatus.textContent = "Loading full-size photo…";
+            imageDialog.showModal();
+            try {
+                const blob = await loadAnnouncementMedia(path);
+                if (generation !== mediaGeneration || !imageDialog.open) return;
+                const url = URL.createObjectURL(blob);
+                urls.add(url);
+                imageDialogImage.src = url;
+                imageDialogImage.dataset.announcementId = id;
+                imageDialogImage.hidden = false;
+                imageDialogStatus.textContent = "";
+            } catch {
+                if (imageDialog.open) imageDialogStatus.textContent = "Could not load the full-size photo.";
+            }
         }
 
         function renderMedia() {
             clearMedia();
             const generation = mediaGeneration;
             for (const kind of ["image", "audio"]) {
-                const path = announcement.media?.[kind];
+                const fullImagePath = kind === "image" ? announcement.media?.image : null;
+                const previewImagePath = kind === "image" ? announcement.media?.imagePreview : null;
+                const path = kind === "image" ? previewImagePath || fullImagePath : announcement.media?.[kind];
                 if (!path) continue;
                 const slot = document.createElement("div");
                 slot.textContent = kind === "image" ? "Loading photo…" : "Loading voice message…";
@@ -258,7 +287,18 @@ function initializeAnnouncements(user) {
                     const url = URL.createObjectURL(blob);
                     urls.add(url);
                     item.src = url;
-                    slot.replaceChildren(item);
+                    if (kind === "image" && previewImagePath && fullImagePath && previewImagePath !== fullImagePath) {
+                        const open = document.createElement("button");
+                        open.type = "button";
+                        open.className = "announcement-photo-preview";
+                        open.setAttribute("aria-label", "Open full-size announcement photo");
+                        open.title = "Open full-size photo";
+                        open.append(item);
+                        open.addEventListener("click", () => void openFullImage(fullImagePath, generation));
+                        slot.replaceChildren(open);
+                    } else {
+                        slot.replaceChildren(item);
+                    }
                 }).catch(() => {
                     if (generation === mediaGeneration) slot.textContent = "Could not load this attachment.";
                 });

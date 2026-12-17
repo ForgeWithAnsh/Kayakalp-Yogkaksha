@@ -35,6 +35,8 @@ service firebase.storage {
                 && mediaId.matches('[0-9a-f]{32}') && request.resource.size > 0
                 && ((kind == 'image' && request.resource.size <= 10 * 1024 * 1024
                         && request.resource.contentType.matches('image/(jpeg|png|webp|gif)'))
+                    || (kind == 'imagePreview' && request.resource.size <= 300 * 1024
+                        && request.resource.contentType.matches('image/jpeg'))
                     || (kind == 'audio' && request.resource.contentType.matches('audio/(webm|ogg|mp4|aac|mpeg|wav|x-m4a)(;.*)?')));
             allow delete: if approvedViewer() && (announcementViewer().role == 'admin'
                 || (rolePermissionEnabled('publishAnnouncements') && request.auth.uid == uid));

@@ -8,6 +8,7 @@ import { checkSession } from "./session.js";
 const byId = (id) => document.getElementById(id);
 const form = byId("issueReportForm");
 const formSection = byId("reportFormSection");
+const submitIssueSection = byId("submitIssueSection");
 const myReportsSection = byId("myReportsSection");
 const screenshot = byId("issueScreenshot");
 const preview = byId("screenshotPreview");
@@ -87,7 +88,8 @@ function renderReport(report, { showReporter = false, canUpdate = false } = {}) 
     const card = document.createElement("article");
     card.className = "report-ticket";
     const header = document.createElement("header");
-    const badge = textElement("span", report.status || "open", "report-badge");
+    const statusLabel = { open: "Not checked yet", noted: "Under review", resolved: "Resolved" }[report.status || "open"] || "Not checked yet";
+    const badge = textElement("span", statusLabel, "report-badge");
     badge.dataset.status = report.status || "open";
     header.append(textElement("h3", report.title || "Issue report"), badge);
     const date = report.createdAt?.toDate?.();
@@ -132,6 +134,33 @@ function renderReport(report, { showReporter = false, canUpdate = false } = {}) 
     return card;
 }
 
+byId("openReportForm").addEventListener("click", () => {
+    formSection.hidden = false;
+    submitIssueSection.hidden = true;
+    byId("issueTitle").focus();
+    formSection.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+byId("backToReportsButton").addEventListener("click", () => {
+    formSection.hidden = true;
+    submitIssueSection.hidden = false;
+    myReportsSection.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+const submittedDialog = byId("reportSubmittedDialog");
+byId("closeReportSubmittedDialog").addEventListener("click", () => {
+    submittedDialog.close();
+    submitIssueSection.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+function showSubmittedDetails(values) {
+    const details = byId("reportSubmittedDetails");
+    details.replaceChildren();
+    for (const [label, value] of values) {
+        if (!value) continue;
+        details.append(textElement("dt", label), textElement("dd", value));
+    }
+    submittedDialog.showModal();
+}
+
 let currentUser;
 const subscriptions = new Map();
 function watchReports({ allReports = false, canUpdate = false } = {}) {
@@ -169,6 +198,8 @@ form.addEventListener("submit", async (event) => {
     const title = byId("issueTitle").value.trim();
     const category = byId("issueCategory").value;
     const description = byId("issueDescription").value.trim();
+    const device = byId("device").value.trim();
+    const screenshotName = screenshot.files?.[0]?.name || "";
     if (!title || !category || !description) {
         setFeedback("Enter a title, category and description.", true);
         return;
@@ -179,14 +210,20 @@ form.addEventListener("submit", async (event) => {
         const image = await compressScreenshot(screenshot.files?.[0]);
         const reporterName = (currentUser.fullName || "").trim().slice(0, 120);
         await submitBugReport(currentUser.uid, {
-            title, category, description, device: byId("device").value.trim(),
+            title, category, description, device,
             reporterPark: typeof currentUser.park === "string" ? currentUser.park : "",
             ...(reporterName ? { reporterName } : {}),
             ...(image ? { screenshotDataUrl: image } : {})
         });
         form.reset();
         clearScreenshot();
-        setFeedback("Report sent. Thank you for helping us improve.");
+        setFeedback("");
+        formSection.hidden = true;
+        submitIssueSection.hidden = false;
+        showSubmittedDetails([
+            ["Title", title], ["Category", category], ["Description", description],
+            ["Device", device], ["Screenshot", screenshotName]
+        ]);
     } catch (error) {
         console.error("Could not send issue report", error);
         setFeedback(error.message?.startsWith("This screenshot") || error.message?.startsWith("Choose a")
@@ -204,7 +241,7 @@ try {
         if (canSubmit) {
             byId("reportPageTitle").textContent = "Report an Issue";
             byId("reportPageDescription").textContent = "Tell us what happened so we can help.";
-            formSection.hidden = false;
+            submitIssueSection.hidden = false;
             myReportsSection.hidden = false;
             submit.disabled = false;
             watchReports();

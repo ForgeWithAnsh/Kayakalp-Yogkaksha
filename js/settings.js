@@ -1,9 +1,6 @@
 import { listLocations, setLocationActive } from "./locations.js";
 import { checkSession, goToPage, isAdmin, signOutUser } from "./session.js";
 import { loadRolePermissions, permissionLabels, roleHasPermission, saveRolePermissions } from "./role-permissions.js";
-import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import { db } from "./firebase.js";
-import { prepareProfilePhoto } from "./profile-photo.js";
 import { attendanceVisibilityOptions, loadAttendanceVisibility, saveAttendanceVisibility } from "./attendance-visibility.js";
 
 const user = await checkSession().catch(() => null);
@@ -23,12 +20,9 @@ if (user) {
     });
     void initializeSettings(user);
 }
-
 async function initializeSettings(user) {
     if (await roleHasPermission(user.role, "manageLocations").catch(() => false)) initializeLocationSettings();
     if (isAdmin()) {
-        document.getElementById("homeAppearanceSettings").hidden = false;
-        void initializeHomeAppearance();
         initializePermissionEditor();
         void initializeAttendanceVisibilityEditor();
     }
@@ -207,41 +201,4 @@ async function initializeAttendanceVisibilityEditor() {
             status.textContent = "Could not save attendance visibility. Check the Firestore rules and try again.";
         } finally { save.disabled = false; }
     });
-}
-
-async function initializeHomeAppearance() {
-    const brandingForm = document.getElementById("brandingForm");
-    const logoFile = document.getElementById("brandingFile");
-    const logoPreview = document.getElementById("brandingPreview");
-    const logoStatus = document.getElementById("brandingStatus");
-    const logoSave = brandingForm.querySelector('[type="submit"]');
-    try {
-        const branding = await getDoc(doc(db, "siteSettings", "branding"));
-        const logo = branding.data()?.photoDataUrl;
-        if (logo) { logoPreview.src = logo; logoPreview.hidden = false; }
-        logoSave.disabled = false;
-    } catch {
-        logoStatus.textContent = "Could not load the organization logo. Reload before saving.";
-        return;
-    }
-
-    brandingForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const button = brandingForm.querySelector('[type="submit"]');
-        button.disabled = true;
-        logoStatus.textContent = "Saving logo…";
-        try {
-            const photoDataUrl = await prepareProfilePhoto(logoFile.files[0]);
-            if (!photoDataUrl) throw new Error("Choose a logo first.");
-            await setDoc(doc(db, "siteSettings", "branding"), { photoDataUrl });
-            logoPreview.src = photoDataUrl;
-            logoPreview.hidden = false;
-            logoFile.value = "";
-            logoStatus.textContent = "Organization logo saved.";
-        } catch (error) {
-            logoStatus.textContent = error.message?.startsWith("Choose") || error.message?.startsWith("This")
-                ? error.message : "Could not save the logo. Try again.";
-        } finally { button.disabled = false; }
-    });
-
 }

@@ -17,7 +17,6 @@ const message = byId("attendance-message");
 const scope = byId("attendance-scope");
 const date = byId("attendance-date");
 const locationSelect = byId("attendance-location");
-const refreshButton = byId("refresh-attendance");
 const summary = byId("attendance-totals");
 const list = byId("attendance-members");
 const empty = byId("attendance-empty");
@@ -149,7 +148,6 @@ function openAttendance(user) {
         content.setAttribute("aria-busy", String(loading));
         date.disabled = moderator || editing;
         locationSelect.disabled = editing;
-        refreshButton.disabled = loading || editing;
         markButton.hidden = editing || !canMark;
         bulkField.hidden = !editing;
         summary.hidden = !loaded;
@@ -298,7 +296,7 @@ function openAttendance(user) {
             } else {
                 showMessage(denied
                     ? "Your role or assigned park does not have access to these attendance records."
-                    : `Could not load attendance${error.code ? ` (${error.code})` : ""}. Select Refresh to try again.`, true);
+                    : `Could not load attendance${error.code ? ` (${error.code})` : ""}. Reload the page to try again.`, true);
             }
         } finally {
             if (ticket === requestId) {
@@ -413,7 +411,6 @@ function openAttendance(user) {
         renderControls();
         renderRows();
     });
-    refreshButton.addEventListener("click", () => refresh());
     search.addEventListener("input", () => { page = 0; renderRows(); });
     statusFilter.addEventListener("change", () => { page = 0; renderRows(); });
     previous.addEventListener("click", () => { page -= 1; renderRows(); });

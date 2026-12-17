@@ -9,6 +9,32 @@ import { describeFirebaseFailure } from "./firebase-errors.js";
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
+function encodeAnnouncementImage(bitmap, maxDimension, quality) {
+    const scale = Math.min(1, maxDimension / bitmap.width, maxDimension / bitmap.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return new Promise((resolve, reject) => canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("Could not compress this photo."));
+    }, "image/jpeg", quality));
+}
+
+async function makeAnnouncementImageVariants(file) {
+    const bitmap = await createImageBitmap(file);
+    try {
+        const full = file.type === "image/gif" ? file : await encodeAnnouncementImage(bitmap, 1440, 0.82);
+        const preview = await encodeAnnouncementImage(bitmap, 480, 0.64);
+        return { full, preview };
+    } finally {
+        bitmap.close();
+    }
+}
+
 export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
     const byId = (id) => document.getElementById(id);
     const editor = byId("announcementEditor");
@@ -32,11 +58,13 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
     const status = byId("announcementFormStatus");
     const formatToolbar = byId("announcementFormatToolbar");
     const blobs = new Map();
+    const imagePreviews = new Map();
     const urls = new Map();
     let existingMedia = {};
     let editing;
     let recorder;
     let waitingForMic = false;
+    let processingImage = false;
     let saving = false;
     let cameraStream;
     let cameraSession = 0;
@@ -59,7 +87,7 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
         const hasText = Boolean(draft.textContent.trim());
         const hasMedia = Boolean(blobs.size || Object.keys(existingMedia).length);
         const recording = Boolean(recorder);
-        const busy = saving || waitingForMic;
+        const busy = saving || waitingForMic || processingImage;
         templatesButton.hidden = hasText || hasMedia || recording;
         mediaTools.hidden = hasText || hasMedia;
         if (recording) mediaTools.hidden = false;
@@ -104,8 +132,12 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
             remove.type = "button";
             remove.textContent = "Remove";
             remove.addEventListener("click", () => {
-                if (saving || recorder || waitingForMic) return;
+                if (saving || recorder || waitingForMic || processingImage) return;
                 blobs.delete(kind);
+                if (kind === "image") {
+                    imagePreviews.delete("imagePreview");
+                    delete existingMedia.imagePreview;
+                }
                 delete existingMedia[kind];
                 renderDraftMedia();
                 refreshControls();
@@ -139,6 +171,7 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
         editing = undefined;
         existingMedia = {};
         blobs.clear();
+        imagePreviews.clear();
         status.textContent = "";
         showTemplates(false);
         renderDraftMedia();
@@ -277,16 +310,28 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
         if (!saving && !recorder && !waitingForMic && window.confirm("Discard this edit?")) reset();
     });
 
-    function stagePhoto(file) {
+    async function stagePhoto(file) {
         if (!file) return;
         if (!imageTypes.has(file.type) || !file.size || file.size > 10 * 1024 * 1024) {
             status.textContent = "Choose a JPG, PNG, WebP, or GIF up to 10 MB.";
             return;
         }
-        blobs.set("image", file);
-        status.textContent = "";
-        renderDraftMedia();
+        processingImage = true;
+        status.textContent = "Preparing photo preview…";
         refreshControls();
+        try {
+            const variants = await makeAnnouncementImageVariants(file);
+            blobs.set("image", variants.full);
+            imagePreviews.set("imagePreview", variants.preview);
+            delete existingMedia.imagePreview;
+            status.textContent = "Photo optimized for quicker loading.";
+            renderDraftMedia();
+        } catch (error) {
+            status.textContent = error.message || "Could not prepare this photo. Try another image.";
+        } finally {
+            processingImage = false;
+            refreshControls();
+        }
     }
 
     photos.addEventListener("click", () => photoInput.click());
@@ -294,7 +339,7 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
         input.addEventListener("change", () => {
             const file = input.files[0];
             input.value = "";
-            stagePhoto(file);
+            void stagePhoto(file);
         });
     }
 
@@ -347,7 +392,7 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
                 cameraStatus.textContent = "Could not capture the photo. Try again.";
                 return;
             }
-            stagePhoto(blob);
+            void stagePhoto(blob);
             cameraDialog.close();
         }, "image/jpeg", 0.9);
     });
@@ -369,7 +414,9 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
             stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             const supported = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"]
                 .find((type) => MediaRecorder.isTypeSupported(type));
-            const capture = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
+            const capture = supported
+                ? new MediaRecorder(stream, { mimeType: supported, audioBitsPerSecond: 48000 })
+                : new MediaRecorder(stream, { audioBitsPerSecond: 48000 });
             const chunks = [];
             capture.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
             capture.onstop = () => {
@@ -401,7 +448,7 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
     });
 
     async function send(important) {
-        if (saving || recorder || waitingForMic) return;
+        if (saving || recorder || waitingForMic || processingImage) return;
         if (editing && !canEdit(editing)) {
             status.textContent = "The 24-hour editing window has closed.";
             return;
@@ -423,6 +470,12 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
                 stage = kind === "image" ? "photo upload" : "voice upload";
                 media[kind] = await uploadAnnouncementMedia(editing?.createdBy ?? uid, kind, blob);
                 uploaded.push(media[kind]);
+            }
+            const previewBlob = imagePreviews.get("imagePreview");
+            if (previewBlob) {
+                stage = "photo preview upload";
+                media.imagePreview = await uploadAnnouncementMedia(editing?.createdBy ?? uid, "imagePreview", previewBlob);
+                uploaded.push(media.imagePreview);
             }
             stage = "announcement";
             if (editing) await updateAnnouncement(editing.id, { ...content, media });

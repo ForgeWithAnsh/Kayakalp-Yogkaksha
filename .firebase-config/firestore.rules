@@ -411,9 +411,10 @@ service cloud.firestore {
                 && textBetween(data.title, 1, 120)
                 && textBetween(data.message, 0, 5000)
                 && data.get('messageFormat', 'plain') in ['plain', 'rich1']
-                && media is map && media.keys().hasOnly(['image', 'audio'])
+                && media is map && media.keys().hasOnly(['image', 'imagePreview', 'audio'])
                 && (data.message.size() > 0 || media.size() > 0)
                 && (!('image' in media) || validAnnouncementMedia(media.image, data.createdBy, 'image'))
+                && (!('imagePreview' in media) || ('image' in media && validAnnouncementMedia(media.imagePreview, data.createdBy, 'imagePreview')))
                 && (!('audio' in media) || validAnnouncementMedia(media.audio, data.createdBy, 'audio'))
                 && (pin == null || pin is timestamp)
                 && data.important is bool

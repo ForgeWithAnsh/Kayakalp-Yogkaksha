@@ -65,6 +65,7 @@
 .report-file-picker svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .report-file-picker input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 .report-primary { justify-self: end; border-color: var(--yoga-green); background: var(--yoga-green); color: white; }
+.report-launch { justify-self: start; }
 .report-primary:disabled, .report-secondary:disabled { opacity: .55; cursor: default; }
 .report-preview { max-width: min(100%, 420px); max-height: 300px; object-fit: contain; border-radius: 12px; }
 .report-feedback:empty { display: none; }
@@ -81,6 +82,14 @@
 .report-badge[data-status="resolved"] { background: #e4f1e5; color: #27623d; }
 .report-ticket img { max-width: min(100%, 420px); max-height: 280px; object-fit: contain; border-radius: 10px; }
 .report-content :focus-visible, .report-file-picker:focus-within { outline: 3px solid #437d58; outline-offset: 2px; }
+.report-confirmation { width: min(calc(100% - 28px), 520px); max-height: 88vh; margin: auto; padding: 24px; border: 1px solid var(--yoga-line); border-radius: 18px; background: var(--yoga-paper); color: var(--yoga-ink); box-shadow: 0 18px 54px rgb(17 39 27 / 22%); }
+.report-confirmation::backdrop { background: rgb(17 39 27 / 58%); }
+.report-confirmation h2 { margin-bottom: 14px; font: 500 1.5rem/1.2 var(--yoga-serif); }
+.report-confirmation p { margin: 14px 0; color: var(--yoga-muted); line-height: 1.5; }
+.report-confirmation-details { display: grid; grid-template-columns: minmax(90px, auto) 1fr; gap: 7px 12px; max-height: 35vh; overflow: auto; }
+.report-confirmation-details dt { color: var(--yoga-muted); font-weight: 650; }
+.report-confirmation-details dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.report-confirmation > button { display: block; margin-left: auto; }
 @media (max-width: 580px) {
     .report-form-row { grid-template-columns: 1fr; }
     .report-primary { justify-self: stretch; }
