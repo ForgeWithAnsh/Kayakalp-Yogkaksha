@@ -19,9 +19,9 @@ export async function listLocations({ includeInactive = false, useRegistrationDe
     }
     return [...locations]
         .filter(([, value]) => value.active || includeInactive)
-        .map(([name, value]) => includeInactive ? { name, active: value.active, order: value.order } : name)
-        .sort((first, second) => (first.order ?? 0) - (second.order ?? 0)
-            || (first.name ?? first).localeCompare(second.name ?? second));
+        .sort(([firstName, first], [secondName, second]) => first.order - second.order
+            || firstName.localeCompare(secondName))
+        .map(([name, value]) => includeInactive ? { name, active: value.active, order: value.order } : name);
 }
 
 export async function setLocationActive(name, active, order) {
