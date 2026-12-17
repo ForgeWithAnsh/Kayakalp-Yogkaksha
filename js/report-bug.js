@@ -7,6 +7,8 @@ import { checkSession } from "./session.js";
 
 const byId = (id) => document.getElementById(id);
 const form = byId("issueReportForm");
+const formSection = byId("reportFormSection");
+const myReportsSection = byId("myReportsSection");
 const screenshot = byId("issueScreenshot");
 const preview = byId("screenshotPreview");
 const screenshotStatus = byId("screenshotStatus");
@@ -81,7 +83,7 @@ function textElement(tag, text, className) {
     return element;
 }
 
-function renderReport(report, admin) {
+function renderReport(report, { showReporter = false, canUpdate = false } = {}) {
     const card = document.createElement("article");
     card.className = "report-ticket";
     const header = document.createElement("header");
@@ -89,7 +91,7 @@ function renderReport(report, admin) {
     badge.dataset.status = report.status || "open";
     header.append(textElement("h3", report.title || "Issue report"), badge);
     const date = report.createdAt?.toDate?.();
-    const meta = [report.category, date ? dateFormat.format(date) : "", admin ? report.reporterName || report.reportedBy : ""]
+    const meta = [report.category, date ? dateFormat.format(date) : "", showReporter ? report.reporterName || report.reportedBy : ""]
         .filter(Boolean).join(" · ");
     card.append(header, textElement("p", meta), textElement("p", report.description || "", "report-ticket-description"));
     if (report.device) card.append(textElement("p", "Device · " + report.device));
@@ -100,7 +102,7 @@ function renderReport(report, admin) {
         image.loading = "lazy";
         card.append(image);
     }
-    if (admin) {
+    if (canUpdate) {
         const actions = document.createElement("div");
         actions.className = "report-ticket-actions";
         const result = textElement("p", "", "report-help");
@@ -132,21 +134,25 @@ function renderReport(report, admin) {
 
 let currentUser;
 const subscriptions = new Map();
-function watchReports(admin = false) {
-    const prefix = admin ? "adminIssues" : "myReports";
+function watchReports({ allReports = false, canUpdate = false } = {}) {
+    const prefix = allReports ? "adminIssues" : "myReports";
     const status = byId(prefix + "Status");
     const list = byId(prefix + "List");
-    const retry = byId(admin ? "retryAdminIssues" : "retryMyReports");
+    const retry = byId(allReports ? "retryAdminIssues" : "retryMyReports");
     subscriptions.get(prefix)?.();
     status.textContent = "Loading reports…";
     retry.hidden = true;
     const reports = collection(db, "bugReports");
-    const source = admin ? reports : query(reports, where("reportedBy", "==", currentUser.uid));
+    const source = allReports
+        ? currentUser.role === "host"
+            ? query(reports, where("reporterPark", "==", currentUser.park))
+            : reports
+        : query(reports, where("reportedBy", "==", currentUser.uid));
     const stop = onSnapshot(source, (snapshot) => {
         const items = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
             .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
-        status.textContent = items.length ? "" : admin ? "No issue reports have been submitted yet." : "You have not submitted any issue reports yet.";
-        list.replaceChildren(...items.map((item) => renderReport(item, admin)));
+        status.textContent = items.length ? "" : allReports ? "No issue reports have been submitted yet." : "You have not submitted any issue reports yet.";
+        list.replaceChildren(...items.map((item) => renderReport(item, { showReporter: allReports, canUpdate })));
         retry.hidden = true;
     }, (error) => {
         console.error("Could not load issue reports", error);
@@ -154,12 +160,12 @@ function watchReports(admin = false) {
         retry.hidden = false;
     });
     subscriptions.set(prefix, stop);
-    retry.onclick = () => watchReports(admin);
+    retry.onclick = () => watchReports({ allReports, canUpdate });
 }
 
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!currentUser || submit.disabled) return;
+    if (!currentUser || !["member", "moderator"].includes(currentUser.role) || submit.disabled) return;
     const title = byId("issueTitle").value.trim();
     const category = byId("issueCategory").value;
     const description = byId("issueDescription").value.trim();
@@ -174,6 +180,7 @@ form.addEventListener("submit", async (event) => {
         const reporterName = (currentUser.fullName || "").trim().slice(0, 120);
         await submitBugReport(currentUser.uid, {
             title, category, description, device: byId("device").value.trim(),
+            reporterPark: typeof currentUser.park === "string" ? currentUser.park : "",
             ...(reporterName ? { reporterName } : {}),
             ...(image ? { screenshotDataUrl: image } : {})
         });
@@ -192,11 +199,30 @@ form.addEventListener("submit", async (event) => {
 try {
     currentUser = await checkSession();
     if (currentUser) {
-        submit.disabled = false;
-        watchReports();
-        if (currentUser.role === "admin") {
+        const canSubmit = ["member", "moderator"].includes(currentUser.role);
+        const canReview = ["admin", "host"].includes(currentUser.role);
+        if (canSubmit) {
+            byId("reportPageTitle").textContent = "Report an Issue";
+            byId("reportPageDescription").textContent = "Tell us what happened so we can help.";
+            formSection.hidden = false;
+            myReportsSection.hidden = false;
+            submit.disabled = false;
+            watchReports();
+        } else if (canReview) {
+            byId("reportPageTitle").textContent = "Check for issues";
+            const host = currentUser.role === "host";
+            byId("reportPageDescription").textContent = host
+                ? `Review issue reports for ${currentUser.park || "your assigned park"}.`
+                : "Review issue reports submitted by Members and Moderators across all parks.";
+            byId("adminIssuesTitle").textContent = host ? "Reports for your park" : "Submitted issue reports";
             byId("adminIssuesSection").hidden = false;
-            watchReports(true);
+            if (host && !currentUser.park) {
+                byId("adminIssuesStatus").textContent = "Your account has no assigned park. Ask an administrator to assign one.";
+            } else {
+                watchReports({ allReports: true, canUpdate: currentUser.role === "admin" });
+            }
+        } else {
+            byId("reportPageDescription").textContent = "Issue reporting is not enabled for your role.";
         }
     }
 } catch (error) {

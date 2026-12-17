@@ -498,7 +498,7 @@ async function initializeHome() {
     byId("homeAttendanceCard").hidden = !canMarkAttendance;
     byId("allMembersButton").hidden = !canManageMembers;
     byId("allMembersCard").hidden = !canManageMembers;
-    byId("reportIssueLink").textContent = user.role === "admin" ? "Check for issues" : "Report an Issue";
+    byId("reportIssueLink").textContent = ["admin", "host"].includes(user.role) ? "Check for issues" : "Report an Issue";
     document.querySelector(".home-account-name").textContent = user.fullName || "My profile";
     byId("profileCard").dataset.profileRole = user.role || "member";
     byId("homeProgressLink").hidden = user.role === "visitor";

@@ -582,14 +582,22 @@ service cloud.firestore {
         }
 
         match /bugReports/{reportId} {
-            allow get: if hasRole(['admin']) || (isApproved() && resource.data.reportedBy == request.auth.uid);
-            allow list: if hasRole(['admin']) || (isApproved() && resource.data.reportedBy == request.auth.uid);
-            allow create: if isApproved()
+            allow get: if hasRole(['admin'])
+                || (hasRole(['host']) && resource.data.get('reporterPark', '') == viewer().get('park', ''))
+                || (isApproved() && resource.data.reportedBy == request.auth.uid);
+            allow list: if hasRole(['admin'])
+                || (hasRole(['host']) && resource.data.get('reporterPark', '') == viewer().get('park', ''))
+                || (isApproved() && resource.data.reportedBy == request.auth.uid);
+            allow create: if hasRole(['member', 'moderator'])
                 && request.resource.data.keys().hasOnly([
-                    'reportedBy', 'createdAt', 'status', 'title', 'category', 'description', 'device',
+                    'reportedBy', 'reporterPark', 'createdAt', 'status', 'title', 'category', 'description', 'device',
                     'screenshotDataUrl', 'reporterName'
                 ])
+                && request.resource.data.keys().hasAll(['reporterPark'])
                 && request.resource.data.reportedBy == request.auth.uid
+                && request.resource.data.reporterPark is string
+                && request.resource.data.reporterPark.size() <= 80
+                && request.resource.data.reporterPark == viewer().get('park', '')
                 && request.resource.data.createdAt == request.time
                 && request.resource.data.status == 'open'
                 && textBetween(request.resource.data.title, 1, 120)

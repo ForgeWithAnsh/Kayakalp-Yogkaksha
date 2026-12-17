@@ -24,11 +24,11 @@
         <header class="report-header">
             <a class="report-back" href="../index.html" aria-label="Back to home">←</a>
             <div>
-                <h1>Report an Issue</h1>
-                <p>Tell us what happened so we can help.</p>
+                <h1 id="reportPageTitle">Report an Issue</h1>
+                <p id="reportPageDescription">Tell us what happened so we can help.</p>
             </div>
         </header>
-        <section class="report-panel" aria-labelledby="reportFormTitle">
+        <section id="reportFormSection" class="report-panel" aria-labelledby="reportFormTitle" hidden>
             <h2 id="reportFormTitle">New report</h2>
             <form id="issueReportForm">
                 <div class="report-form-row">
@@ -70,7 +70,7 @@
                 <button id="submitButton" class="report-primary" type="submit" disabled>Send report</button>
             </form>
         </section>
-        <section id="myReportsSection" class="report-panel" aria-labelledby="myReportsTitle">
+        <section id="myReportsSection" class="report-panel" aria-labelledby="myReportsTitle" hidden>
             <h2 id="myReportsTitle">My issue reports</h2>
             <p id="myReportsStatus" class="report-help" role="status">Loading your reports…</p>
             <button id="retryMyReports" class="report-secondary" type="button" hidden>Try again</button>
