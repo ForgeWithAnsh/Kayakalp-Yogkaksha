@@ -81,8 +81,9 @@ async function initializeWellness(user) {
     const sessionDates = byId("wellnessSessionDates");
     const dateEntries = byId("wellnessDateEntries");
     const todaySessionsList = byId("todaySessionsList");
-    const submittedOnly = byId("wellnessSubmittedOnly");
-    const submittedFilterLabel = byId("wellnessSubmittedFilterLabel");
+    const liveFilters = byId("wellnessLiveFilters");
+    const submissionFilter = byId("wellnessSubmissionFilter");
+    const submissionSort = byId("wellnessSubmissionSort");
     const memberList = byId("wellnessMembersList");
     const memberSearch = byId("wellnessMemberSearchInput");
     const memberSort = byId("wellnessMemberSort");
@@ -124,7 +125,12 @@ async function initializeWellness(user) {
     historyPanel.hidden = false;
     staffPanel.hidden = !canManage;
     memberField.hidden = !canManage;
-    submittedFilterLabel.hidden = !canManage;
+    liveFilters.hidden = !canManage;
+    // Staff can use the separate date/member search. For everyone else, keep
+    // their own previous entries visible as a date-ordered history without an
+    // extra expand/collapse step.
+    historyToggle.hidden = !canManage;
+    personalHistoryContent.hidden = canManage;
     manageSessionButton.hidden = !isAdmin;
     byId("wellnessDate").value = today;
 
@@ -463,7 +469,21 @@ async function initializeWellness(user) {
         details.append(summary);
         const list = document.createElement("ul");
         list.className = "wellness-history";
-        const visible = submittedOnly.checked ? entries.filter(({ entry }) => hasSubmittedSessionFields(entry, item)) : entries;
+        const submissionState = ({ entry }) => !entry ? "not-submitted"
+            : hasSubmittedSessionFields(entry, item) ? "submitted" : "needs-update";
+        const filterValue = submissionFilter.value;
+        const visible = entries.filter((row) => filterValue === "all" || submissionState(row) === filterValue);
+        const nameOrder = new Intl.Collator("en-IN", { sensitivity: "base", numeric: true });
+        const stateOrder = { submitted: 0, "needs-update": 1, "not-submitted": 2 };
+        visible.sort((first, second) => {
+            if (submissionSort.value === "name-desc") return nameOrder.compare(memberDisplayName(second.member), memberDisplayName(first.member));
+            if (submissionSort.value === "id") return nameOrder.compare(first.member.memberId || "", second.member.memberId || "");
+            if (submissionSort.value === "submitted-first") return stateOrder[submissionState(first)] - stateOrder[submissionState(second)]
+                || nameOrder.compare(memberDisplayName(first.member), memberDisplayName(second.member));
+            if (submissionSort.value === "not-submitted-first") return stateOrder[submissionState(second)] - stateOrder[submissionState(first)]
+                || nameOrder.compare(memberDisplayName(first.member), memberDisplayName(second.member));
+            return nameOrder.compare(memberDisplayName(first.member), memberDisplayName(second.member));
+        });
         list.replaceChildren(...visible.map(({ member, entry }) => {
             if (entry) {
                 const row = createHistoryRow(entry, true, member);
@@ -989,7 +1009,8 @@ async function initializeWellness(user) {
 
     byId("searchByDate").addEventListener("click", () => switchSearchMode("date"));
     byId("searchByMember").addEventListener("click", () => switchSearchMode("member"));
-    submittedOnly.addEventListener("change", renderTodaySessions);
+    submissionFilter.addEventListener("change", renderTodaySessions);
+    submissionSort.addEventListener("change", renderTodaySessions);
     clearSearchMode();
     memberSearch.addEventListener("input", renderMemberSearch);
     memberSort.addEventListener("change", renderMemberSearch);

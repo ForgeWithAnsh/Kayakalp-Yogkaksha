@@ -38,10 +38,25 @@
                 <h2 id="sessionTitle">Today’s session has ended</h2>
                 <p id="sessionFieldsSummary"></p>
             </div>
-            <label id="wellnessSubmittedFilterLabel" class="wellness-filter" hidden>
-                <input id="wellnessSubmittedOnly" type="checkbox">
-                Show only members who submitted
-            </label>
+            <div id="wellnessLiveFilters" class="wellness-live-filters" hidden>
+                <label class="wellness-field" for="wellnessSubmissionFilter">Submission status
+                    <select id="wellnessSubmissionFilter">
+                        <option value="all">All members</option>
+                        <option value="submitted">Submitted</option>
+                        <option value="not-submitted">Not submitted</option>
+                        <option value="needs-update">Needs update</option>
+                    </select>
+                </label>
+                <label class="wellness-field" for="wellnessSubmissionSort">Sort by
+                    <select id="wellnessSubmissionSort">
+                        <option value="name">Name (A–Z)</option>
+                        <option value="name-desc">Name (Z–A)</option>
+                        <option value="id">Member ID</option>
+                        <option value="submitted-first">Submitted first</option>
+                        <option value="not-submitted-first">Not submitted first</option>
+                    </select>
+                </label>
+            </div>
             <ul id="todaySessionsList" class="wellness-sessions-list"></ul>
         </section>
 

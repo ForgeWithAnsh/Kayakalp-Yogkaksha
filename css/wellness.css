@@ -73,6 +73,7 @@
     .wellness-panel-heading, .wellness-history-row { align-items: stretch; flex-direction: column; }
     .wellness-session-status { align-items: flex-start; }
     .wellness-search-tools { grid-template-columns: 1fr; }
+    .wellness-live-filters { grid-template-columns: 1fr; }
     .wellness-member-row { flex-direction: row; align-items: center; }
     .wellness-member-row .wellness-secondary { width: 100%; }
     .wellness-form-grid { grid-template-columns: 1fr; }
@@ -112,18 +113,9 @@
 .wellness-session-badge[data-state="closed"] { background: #e8e9e4; color: #505950; }
 .wellness-session-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .wellness-session-actions:empty { display: none; }
-.wellness-filter {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    width: fit-content;
-    margin: 14px 0;
-    color: var(--yoga-ink);
-    font-size: .92rem;
-    font-weight: 600;
-}
-.wellness-filter[hidden] { display: none; }
-.wellness-filter input { width: 20px; height: 20px; accent-color: var(--yoga-green); }
+.wellness-live-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; }
+.wellness-live-filters[hidden] { display: none; }
+.wellness-live-filters select { min-height: 44px; width: 100%; padding: 9px 11px; border: 1px solid var(--yoga-control-line); border-radius: 11px; background: #fff; color: var(--yoga-ink); font: 400 1rem var(--yoga-sans); }
 .wellness-live-status { margin-top: 12px; color: var(--yoga-muted); font-size: .9rem; }
 .wellness-live-submissions[open] { margin-top: 12px; }
 .wellness-live-submissions summary { width: fit-content; color: var(--yoga-green-dark); font-weight: 650; cursor: pointer; }
