@@ -68,14 +68,14 @@
     </aside>
 
     <main class="home-main" id="homeMain">
-        <a class="home-wellness-session" id="homeWellnessSession" href="pages/wellness.html" hidden>
+        <button class="home-wellness-session" id="homeWellnessSession" type="button" hidden>
             <span class="home-wellness-session-icon" aria-hidden="true">✦</span>
             <span class="home-wellness-session-copy">
                 <strong>Wellness check-in is open</strong>
                 <span id="homeWellnessSessionFields">Share today’s selected wellness details.</span>
             </span>
             <span class="home-wellness-session-action">Add your entry <span aria-hidden="true">→</span></span>
-        </a>
+        </button>
 
         <section class="home-greeting" aria-labelledby="cardTitle">
             <div class="home-greeting-copy">
@@ -171,6 +171,42 @@
             </div>
         </section>
     </main>
+
+    <dialog id="homeWellnessDialog" class="home-wellness-dialog" aria-labelledby="homeWellnessDialogTitle">
+        <form id="homeWellnessForm">
+            <h2 id="homeWellnessDialogTitle">Today’s wellness check-in</h2>
+            <p id="homeWellnessDescription"></p>
+            <label id="homeWellnessSessionLabel" class="home-wellness-field" hidden>
+                Choose a session
+                <select id="homeWellnessSessionChoice"></select>
+            </label>
+            <label id="homeWellnessSuryaField" class="home-wellness-field" hidden>
+                Surya Namaskar rounds
+                <input id="homeWellnessSurya" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="e.g. 12">
+            </label>
+            <label id="homeWellnessWeightField" class="home-wellness-field" hidden>
+                Weight in kg
+                <input id="homeWellnessWeight" type="number" min="20" max="300" step="0.1" inputmode="decimal" placeholder="e.g. 65.5">
+            </label>
+            <fieldset id="homeWellnessRunningField" class="home-wellness-running" hidden>
+                <legend>Running</legend>
+                <label class="home-wellness-field">Time in minutes
+                    <input id="homeWellnessMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="e.g. 30">
+                </label>
+                <label class="home-wellness-field">Distance in km
+                    <input id="homeWellnessDistance" type="number" min="0.1" max="500" step="0.1" inputmode="decimal" placeholder="e.g. 5">
+                </label>
+                <label class="home-wellness-field">Running app screenshot (optional)
+                    <input id="homeWellnessScreenshot" type="file" accept="image/jpeg,image/png,image/webp">
+                </label>
+            </fieldset>
+            <p id="homeWellnessStatus" class="home-wellness-status" role="status"></p>
+            <div class="home-wellness-dialog-actions">
+                <button id="closeHomeWellnessDialog" type="button">Close</button>
+                <button id="submitHomeWellness" type="submit">Submit entry</button>
+            </div>
+        </form>
+    </dialog>
 
     <script type="module" src="js/script.js"></script>
 </body>

@@ -38,13 +38,17 @@
                 <h2 id="sessionTitle">Today’s session has ended</h2>
                 <p id="sessionFieldsSummary"></p>
             </div>
+            <label id="wellnessSubmittedFilterLabel" class="wellness-filter" hidden>
+                <input id="wellnessSubmittedOnly" type="checkbox">
+                Show only members who submitted
+            </label>
             <ul id="todaySessionsList" class="wellness-sessions-list"></ul>
         </section>
 
         <dialog id="wellnessSessionDialog" class="wellness-session-dialog" aria-labelledby="wellnessSessionDialogTitle">
             <form id="wellnessSessionForm">
                 <h2 id="wellnessSessionDialogTitle">Start today’s wellness session</h2>
-                <p>Select the information to collect. Members may submit once for each session while it is open.</p>
+                <p id="wellnessSessionDialogDescription">Select the information to collect. Members may submit once for each session while it is open.</p>
                 <fieldset class="wellness-session-options">
                     <legend>Session fields</legend>
                     <label><input type="checkbox" name="sessionField" value="running"> Running</label>
@@ -110,7 +114,7 @@
                                 <span id="runningScreenshotLabel">Choose screenshot</span>
                                 <input id="runningScreenshot" type="file" accept="image/jpeg,image/png,image/webp">
                             </label>
-                            <p id="runningScreenshotStatus" class="wellness-help">A screenshot is required for running entries.</p>
+                            <p id="runningScreenshotStatus" class="wellness-help">Screenshot optional. Add one if you want to include it.</p>
                             <img id="runningScreenshotPreview" class="wellness-preview" alt="Selected running screenshot" hidden>
                             <button id="viewSavedScreenshot" class="wellness-secondary" type="button" hidden>View saved screenshot</button>
                         </div>

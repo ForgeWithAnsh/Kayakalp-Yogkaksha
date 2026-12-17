@@ -474,7 +474,12 @@ body.drawer-open {
     color: #183e2d;
     text-decoration: none;
     box-shadow: 0 10px 28px rgb(30 69 45 / 8%);
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
 }
+.home-wellness-session:disabled { opacity: .82; cursor: default; }
 .home-wellness-session[hidden] { display: none; }
 .home-wellness-session-icon { display: grid; flex: 0 0 44px; width: 44px; height: 44px; place-items: center; border-radius: 14px; background: #d5e7d3; color: #347247; font-size: 1.4rem; }
 .home-wellness-session-copy { display: grid; gap: 4px; flex: 1; }
@@ -482,6 +487,45 @@ body.drawer-open {
 .home-wellness-session-copy > span { color: #5c7162; font-size: .9rem; }
 .home-wellness-session-action { display: flex; align-items: center; gap: 10px; font-weight: 700; }
 .home-wellness-session:hover { border-color: #63936d; transform: translateY(-1px); }
+.home-wellness-dialog {
+    width: min(92vw, 520px);
+    max-height: min(88vh, 760px);
+    padding: 0;
+    border: 1px solid var(--yoga-line);
+    border-radius: 18px;
+    background: var(--yoga-surface);
+    color: var(--yoga-ink);
+}
+.home-wellness-dialog::backdrop { background: rgb(17 35 25 / 48%); }
+.home-wellness-dialog form { display: grid; gap: 14px; padding: 22px; }
+.home-wellness-dialog h2 { font: 500 1.45rem/1.2 var(--yoga-serif); }
+.home-wellness-dialog p { color: var(--yoga-muted); line-height: 1.5; }
+.home-wellness-field { display: grid; gap: 6px; color: var(--yoga-ink); font-size: .93rem; font-weight: 650; }
+.home-wellness-field input, .home-wellness-field select {
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 11px;
+    border: 1px solid var(--yoga-control-line);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--yoga-ink);
+    font: inherit;
+}
+.home-wellness-running { display: grid; gap: 12px; margin: 0; padding: 12px; border: 1px solid var(--yoga-line); border-radius: 12px; }
+.home-wellness-running legend { padding: 0 5px; font-weight: 700; }
+.home-wellness-dialog [hidden] { display: none !important; }
+.home-wellness-status { min-height: 1.4em; }
+.home-wellness-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.home-wellness-dialog-actions button {
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--yoga-control-line);
+    border-radius: 10px;
+    background: var(--yoga-surface);
+    color: var(--yoga-green-dark);
+    font: 650 .94rem var(--yoga-sans);
+}
+.home-wellness-dialog-actions button[type="submit"] { border-color: var(--yoga-green); background: var(--yoga-green); color: white; }
 @media (max-width: 620px) {
     .home-drawer {
         width: min(82vw, 320px);

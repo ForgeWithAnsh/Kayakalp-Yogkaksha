@@ -15,7 +15,7 @@ import { getAttendanceStatus } from "./attendance-model.js";
 import { initializeProgress } from "./progress.js";
 import { announcementViewerKey, subscribeToAnnouncementReads, subscribeToAnnouncements } from "./announcement-data.js";
 import { getUnreadPriority } from "./announcement-options.js";
-import { collection, doc, getDoc, onSnapshot, query, setDoc, where } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { collection, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, where, writeBatch } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { roleHasPermission } from "./role-permissions.js";
 
 const byId = (id) => document.getElementById(id);
@@ -25,27 +25,250 @@ const dayFormatter = new Intl.DateTimeFormat("en-IN", {
 });
 const wellnessFieldLabels = { running: "Running", suryaNamaskar: "Surya Namaskar", weight: "Weight" };
 
-function watchHomeWellnessSession() {
+async function watchHomeWellnessSession(user) {
     const card = byId("homeWellnessSession");
-    const reference = query(collection(db, "wellnessSessions"), where("date", "==", getSessionDate()));
-    return onSnapshot(reference, (snapshot) => {
-        const sessions = snapshot.docs.map((item) => item.data())
-            .filter((session) => session.status === "open" && Array.isArray(session.fields) && session.fields.length);
-        if (!sessions.length) {
-            card.hidden = true;
+    const dialog = byId("homeWellnessDialog");
+    const form = byId("homeWellnessForm");
+    const choice = byId("homeWellnessSessionChoice");
+    const choiceLabel = byId("homeWellnessSessionLabel");
+    const status = byId("homeWellnessStatus");
+    const submit = byId("submitHomeWellness");
+    const close = byId("closeHomeWellnessDialog");
+    const inputIds = ["homeWellnessSurya", "homeWellnessWeight", "homeWellnessMinutes", "homeWellnessDistance"];
+    let sessions = [];
+    let selected = null;
+    let submittedEntries = new Map();
+    let stops = [];
+    const date = getSessionDate();
+
+    const canSubmit = user.role === "admin" || await roleHasPermission(user.role, "submitWellness").catch(() => false);
+    if (!canSubmit) return () => {};
+
+    function resetHomeForm() {
+        for (const id of inputIds) {
+            byId(id).value = "";
+            byId(id).readOnly = false;
+        }
+        byId("homeWellnessScreenshot").value = "";
+        status.textContent = "";
+        submit.disabled = false;
+        submit.hidden = false;
+    }
+
+    function isSessionComplete(session) {
+        const entry = submittedEntries.get(session.id);
+        if (!entry) return false;
+        return session.fields.every((field) => field === "suryaNamaskar" ? entry.suryaNamaskarCount != null
+            : field === "weight" ? entry.weightKg != null
+                : field === "running" ? entry.runningDurationMinutes != null || entry.runningDistanceKm != null
+                    : true);
+    }
+
+    async function selectHomeSession(id) {
+        selected = sessions.find((session) => session.id === id) || sessions[0] || null;
+        resetHomeForm();
+        const fields = new Set(selected?.fields || []);
+        byId("homeWellnessSuryaField").hidden = !fields.has("suryaNamaskar");
+        byId("homeWellnessWeightField").hidden = !fields.has("weight");
+        byId("homeWellnessRunningField").hidden = !fields.has("running");
+        byId("homeWellnessSurya").required = fields.has("suryaNamaskar");
+        byId("homeWellnessWeight").required = fields.has("weight");
+        if (!selected) return;
+        status.textContent = "Checking your entry…";
+        submit.disabled = true;
+        try {
+            const existing = await getDoc(doc(db, "wellnessLogs", user.uid, "days", selected.id));
+            if (choice.value !== selected.id) return;
+            if (existing.exists()) {
+                submittedEntries.set(selected.id, existing.data());
+                const entry = existing.data();
+                for (const [id, value] of [["homeWellnessSurya", entry.suryaNamaskarCount], ["homeWellnessWeight", entry.weightKg],
+                    ["homeWellnessMinutes", entry.runningDurationMinutes], ["homeWellnessDistance", entry.runningDistanceKm]]) {
+                    if (value != null) {
+                        byId(id).value = value;
+                        byId(id).readOnly = true;
+                    }
+                }
+                if (isSessionComplete(selected)) {
+                    status.textContent = "You have already submitted this session.";
+                    submit.hidden = true;
+                } else status.textContent = "Complete the new categories added to this session.";
+            } else {
+                submittedEntries.delete(selected.id);
+                status.textContent = "";
+            }
+        } catch (error) {
+            status.textContent = `Could not check your entry${error.code ? ` (${error.code})` : ""}. Try again.`;
+        } finally {
+            if (choice.value === selected.id) submit.disabled = false;
+            updateCard();
+        }
+    }
+
+    function updateCard() {
+        const remaining = sessions.filter((session) => !isSessionComplete(session));
+        byId("homeWellnessSessionFields").textContent = remaining.length
+            ? remaining.length > 1 ? `${remaining.length} check-in sessions are open today.`
+                : `Today’s check-in includes ${remaining[0].fields.map((field) => wellnessFieldLabels[field]).filter(Boolean).join(", ")}.`
+            : "Your entry has been submitted.";
+        card.querySelector(".home-wellness-session-action").firstChild.textContent = remaining.length
+            ? remaining.length > 1 ? "Choose a session "
+                : submittedEntries.has(remaining[0].id) ? "Complete added categories " : "Add your entry "
+            : "Submitted ";
+        card.disabled = sessions.length > 0 && remaining.length === 0;
+        card.hidden = sessions.length === 0;
+        if (dialog.open && !sessions.some((session) => session.id === selected?.id)) {
+            selected = null;
+            submit.disabled = true;
+            status.textContent = "This session has ended or is no longer available.";
+        } else if (dialog.open && sessions.length) {
+            const previous = choice.value;
+            choice.replaceChildren(...remaining.map((session, index) => new Option(
+                remaining.length > 1 ? `Session ${index + 1} · ${session.fields.map((field) => wellnessFieldLabels[field]).join(", ")}`
+                    : session.fields.map((field) => wellnessFieldLabels[field]).join(", "),
+                session.id
+            )));
+            choiceLabel.hidden = remaining.length <= 1;
+            if (remaining.length) {
+                choice.value = remaining.some((session) => session.id === previous) ? previous : remaining[0].id;
+                const current = sessions.find((session) => session.id === choice.value);
+                if (selected?.id !== choice.value
+                    || selected?.fields.join("|") !== current?.fields.join("|")) void selectHomeSession(choice.value);
+            } else {
+                selected = null;
+                submit.hidden = true;
+                status.textContent = "You have submitted every open session.";
+            }
+        }
+    }
+
+    function openDialog() {
+        const remaining = sessions.filter((session) => !isSessionComplete(session));
+        if (!remaining.length) return;
+        choice.replaceChildren(...remaining.map((session, index) => new Option(
+            remaining.length > 1 ? `Session ${index + 1} · ${session.fields.map((field) => wellnessFieldLabels[field]).join(", ")}`
+                : session.fields.map((field) => wellnessFieldLabels[field]).join(", "),
+            session.id
+        )));
+        choiceLabel.hidden = remaining.length <= 1;
+        choice.value = remaining[0].id;
+        resetHomeForm();
+        dialog.showModal();
+        void selectHomeSession(choice.value);
+    }
+
+    async function submitHomeEntry(event) {
+        event.preventDefault();
+        const targetSession = selected;
+        if (!targetSession || submit.disabled) return;
+        const fields = new Set(targetSession.fields);
+        const prior = submittedEntries.get(targetSession.id) || null;
+        const count = fields.has("suryaNamaskar")
+            ? byId("homeWellnessSurya").value === "" ? prior?.suryaNamaskarCount ?? null : Number(byId("homeWellnessSurya").value) : null;
+        const weight = fields.has("weight")
+            ? byId("homeWellnessWeight").value === "" ? prior?.weightKg ?? null : Number(byId("homeWellnessWeight").value) : null;
+        const minutes = fields.has("running")
+            ? byId("homeWellnessMinutes").value === "" ? prior?.runningDurationMinutes ?? null : Number(byId("homeWellnessMinutes").value) : null;
+        const distance = fields.has("running")
+            ? byId("homeWellnessDistance").value === "" ? prior?.runningDistanceKm ?? null : Number(byId("homeWellnessDistance").value) : null;
+        if (fields.has("running") && minutes === null && distance === null) {
+            status.textContent = "Enter your running time or distance.";
+            byId("homeWellnessMinutes").focus();
             return;
         }
-        const fieldSets = sessions.map((session) => session.fields.map((field) => wellnessFieldLabels[field]).filter(Boolean).join(", "));
-        const distinctFieldSets = [...new Set(fieldSets)];
-        byId("homeWellnessSessionFields").textContent = sessions.length > 1
-            ? `${sessions.length} check-in sessions are open today.`
-            : `Today’s check-in includes ${distinctFieldSets[0]}.`;
-        card.querySelector(".home-wellness-session-action").firstChild.textContent = sessions.length > 1 ? "Choose a session " : "Add your entry ";
-        card.hidden = false;
+        submit.disabled = true;
+        status.textContent = "Saving your entry…";
+        try {
+            const latest = await getDoc(doc(db, "wellnessSessions", targetSession.id));
+            const currentFields = latest.data()?.fields || [];
+            if (!latest.exists() || latest.data().status !== "open") throw new Error("This session has ended.");
+            if (currentFields.join("|") !== targetSession.fields.join("|")) throw new Error("The session categories changed. Close this form and try again.");
+            const entry = doc(db, "wellnessLogs", user.uid, "days", targetSession.id);
+            const existing = await getDoc(entry);
+            const priorEntry = existing.data() || null;
+            if (priorEntry && isSessionComplete(targetSession)) throw new Error("You have already submitted this session.");
+            if (priorEntry) {
+                for (const [key, value] of [["suryaNamaskarCount", count], ["weightKg", weight],
+                    ["runningDurationMinutes", minutes], ["runningDistanceKm", distance]]) {
+                    if (priorEntry[key] != null && value !== priorEntry[key]) throw new Error("Previously submitted values can’t be changed here.");
+                }
+            }
+            const image = await compressHomeScreenshot(byId("homeWellnessScreenshot").files?.[0]);
+            const timestamp = serverTimestamp();
+            const batch = writeBatch(db);
+            batch.set(entry, {
+                uid: user.uid, date, sessionId: targetSession.id,
+                suryaNamaskarCount: count, weightKg: weight,
+                runningDurationMinutes: minutes, runningDistanceKm: distance,
+                runningScreenshotAvailable: Boolean(image || priorEntry?.runningScreenshotAvailable),
+                createdBy: priorEntry?.createdBy || user.uid, createdAt: priorEntry?.createdAt || timestamp,
+                updatedBy: user.uid, updatedAt: timestamp
+            });
+            if (image) batch.set(doc(db, "wellnessLogs", user.uid, "days", targetSession.id, "evidence", "running"), {
+                screenshotDataUrl: image, uploadedBy: user.uid, updatedAt: timestamp
+            });
+            await batch.commit();
+            submittedEntries.set(targetSession.id, {
+                suryaNamaskarCount: count, weightKg: weight, runningDurationMinutes: minutes,
+                runningDistanceKm: distance, runningScreenshotAvailable: Boolean(image || priorEntry?.runningScreenshotAvailable)
+            });
+            status.textContent = "Your entry was submitted.";
+            updateCard();
+            dialog.close();
+        } catch (error) {
+            status.textContent = error.message || "Could not save your entry. Please try again.";
+            submit.disabled = isSessionComplete(targetSession);
+            updateCard();
+        }
+    }
+
+    card.addEventListener("click", openDialog);
+    choice.addEventListener("change", () => void selectHomeSession(choice.value));
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+    });
+    form.addEventListener("submit", submitHomeEntry);
+    const reference = query(collection(db, "wellnessSessions"), where("date", "==", getSessionDate()));
+    const stopSession = onSnapshot(reference, (snapshot) => {
+        sessions = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+            .filter((session) => session.status === "open" && Array.isArray(session.fields) && session.fields.length);
+        stops.forEach((stop) => stop());
+        submittedEntries = new Map();
+        stops = sessions.map((session) => onSnapshot(doc(db, "wellnessLogs", user.uid, "days", session.id), (entry) => {
+            if (entry.exists()) submittedEntries.set(session.id, entry.data());
+            else submittedEntries.delete(session.id);
+            updateCard();
+        }, (error) => console.warn("Could not watch wellness submission status", error)));
+        updateCard();
     }, (error) => {
         console.warn("Could not load today’s wellness session", error);
         card.hidden = true;
     });
+    return () => {
+        stopSession();
+        stops.forEach((stop) => stop());
+    };
+}
+
+async function compressHomeScreenshot(file) {
+    if (!file) return "";
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+        throw new Error("Choose a JPG, PNG, or WebP screenshot up to 10 MB.");
+    }
+    const bitmap = await createImageBitmap(file);
+    try {
+        const ratio = Math.min(1, 1280 / bitmap.width, 1280 / bitmap.height);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+        canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        for (const quality of [0.78, 0.66, 0.54, 0.42, 0.3]) {
+            const image = canvas.toDataURL("image/jpeg", quality);
+            if (image.length <= 280000) return image;
+        }
+        throw new Error("This screenshot is too detailed. Choose a smaller image.");
+    } finally { bitmap.close(); }
 }
 
 function setupNavigation() {
@@ -284,7 +507,7 @@ async function initializeHome() {
 
     setupNavigation();
     showGreeting(user);
-    const stopWellnessSession = watchHomeWellnessSession();
+    const stopWellnessSession = await watchHomeWellnessSession(user);
     let stopDashboardAttendance;
     if (dashboard) {
         void loadDashboard(user);

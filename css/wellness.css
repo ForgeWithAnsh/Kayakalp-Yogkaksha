@@ -112,6 +112,22 @@
 .wellness-session-badge[data-state="closed"] { background: #e8e9e4; color: #505950; }
 .wellness-session-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .wellness-session-actions:empty { display: none; }
+.wellness-filter {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: fit-content;
+    margin: 14px 0;
+    color: var(--yoga-ink);
+    font-size: .92rem;
+    font-weight: 600;
+}
+.wellness-filter[hidden] { display: none; }
+.wellness-filter input { width: 20px; height: 20px; accent-color: var(--yoga-green); }
+.wellness-live-status { margin-top: 12px; color: var(--yoga-muted); font-size: .9rem; }
+.wellness-live-submissions[open] { margin-top: 12px; }
+.wellness-live-submissions summary { width: fit-content; color: var(--yoga-green-dark); font-weight: 650; cursor: pointer; }
+.wellness-live-submissions .wellness-history { margin-top: 10px; }
 
 .wellness-entry-notice {
     margin-bottom: 18px;

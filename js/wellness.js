@@ -81,6 +81,8 @@ async function initializeWellness(user) {
     const sessionDates = byId("wellnessSessionDates");
     const dateEntries = byId("wellnessDateEntries");
     const todaySessionsList = byId("todaySessionsList");
+    const submittedOnly = byId("wellnessSubmittedOnly");
+    const submittedFilterLabel = byId("wellnessSubmittedFilterLabel");
     const memberList = byId("wellnessMembersList");
     const memberSearch = byId("wellnessMemberSearchInput");
     const memberSort = byId("wellnessMemberSort");
@@ -101,6 +103,7 @@ async function initializeWellness(user) {
     let loading = false;
     let selectedDate = today;
     let selectedSessionId = null;
+    let editingSessionId = null;
     let dirty = false;
     let editAccessOpen = false;
     let memberLogs = new Map();
@@ -121,6 +124,7 @@ async function initializeWellness(user) {
     historyPanel.hidden = false;
     staffPanel.hidden = !canManage;
     memberField.hidden = !canManage;
+    submittedFilterLabel.hidden = !canManage;
     manageSessionButton.hidden = !isAdmin;
     byId("wellnessDate").value = today;
 
@@ -209,27 +213,54 @@ async function initializeWellness(user) {
         existingScreenshot = false;
         clearScreenshotPreview();
         byId("runningScreenshotLabel").textContent = "Choose screenshot";
-        screenshotStatus.textContent = "Add a screenshot of the running app when recording a run.";
+        screenshotStatus.textContent = "Screenshot optional. Add one if you want to include it.";
     }
 
     function memberDisplayName(member) {
         return member?.fullName || "Unnamed member";
     }
 
+    function hasSubmittedSessionFields(entry, item) {
+        if (!entry) return false;
+        return selectedFields(item).every((field) => field === "suryaNamaskar" ? entry.suryaNamaskarCount != null
+            : field === "weight" ? entry.weightKg != null
+                : field === "running" ? entry.runningDurationMinutes != null || entry.runningDistanceKm != null
+                    : true);
+    }
+
+    function hasAddedFieldsToComplete() {
+        const hasOpenTodaySession = session?.status === "open" && selectedDate === today && selectedFields(session).length > 0;
+        return canSubmit && targetUid === user.uid && Boolean(loadedEntry)
+            && hasOpenTodaySession && selectedFields(session).some((field) => {
+                if (field === "suryaNamaskar") return loadedEntry.suryaNamaskarCount == null;
+                if (field === "weight") return loadedEntry.weightKg == null;
+                if (field === "running") return loadedEntry.runningDurationMinutes == null && loadedEntry.runningDistanceKm == null;
+                return false;
+            });
+    }
+
     async function updateEditorPermissions() {
         const hasOpenTodaySession = session?.status === "open" && selectedDate === today && selectedFields(session).length > 0;
         const isOwnNewSubmission = canSubmit && targetUid === user.uid && !loadedEntry && hasOpenTodaySession;
+        const isCompletingAddedFields = hasAddedFieldsToComplete();
         editAccessOpen = await canEditDate(selectedDate, targetUid, targetMember.park || user.park, selectedSessionId);
         form.hidden = !isOwnNewSubmission && !loadedEntry && !editAccessOpen;
         editor.hidden = form.hidden;
-        const editable = isOwnNewSubmission || (Boolean(loadedEntry) && editAccessOpen)
+        const editable = isOwnNewSubmission || isCompletingAddedFields || (Boolean(loadedEntry) && editAccessOpen)
             || (targetUid !== user.uid && canManage && editAccessOpen);
         for (const id of ["suryaCount", "weightKg", "runningMinutes", "runningDistance", "runningScreenshot"]) {
             byId(id).disabled = loading || saving || !editable;
         }
+        if (isCompletingAddedFields) {
+            byId("suryaCount").disabled ||= loadedEntry.suryaNamaskarCount != null;
+            byId("weightKg").disabled ||= loadedEntry.weightKg != null;
+            byId("runningMinutes").disabled ||= loadedEntry.runningDurationMinutes != null;
+            byId("runningDistance").disabled ||= loadedEntry.runningDistanceKm != null;
+        }
         saveButton.hidden = !editable;
         saveButton.disabled = loading || saving || !editable;
-        saveButton.textContent = loadedEntry ? "Save changes" : "Submit entry";
+        saveButton.textContent = isCompletingAddedFields ? "Submit added categories"
+            : loadedEntry ? "Save changes" : "Submit entry";
         cancelButton.hidden = true;
         byId("wellnessFormTitle").textContent = targetUid === user.uid ? "Wellness entry" : `${memberDisplayName(targetMember)}’s entry`;
         const notice = byId("wellnessEntryNotice");
@@ -285,7 +316,7 @@ async function initializeWellness(user) {
                 byId("runningScreenshotLabel").textContent = existingScreenshot ? "Replace screenshot" : "Choose screenshot";
                 screenshotStatus.textContent = existingScreenshot
                     ? "A running screenshot is saved for this entry."
-                    : "Add a screenshot of the running app when recording a run.";
+                    : "Screenshot optional. Add one if you want to include it.";
             }
             setSelectedFields(selectedFields(session).length
                 ? selectedFields(session)
@@ -413,19 +444,51 @@ async function initializeWellness(user) {
     }
 
     function renderSessionEntries(date, item, container, siblings) {
-        const matching = roster.flatMap((member) => (memberLogs.get(member.uid) || [])
-            .filter((entry) => entry.date === date && (entry.sessionId || entry.date) === item.id)
-            .map((entry) => ({ member, entry })));
+        const entries = roster.map((member) => ({
+            member,
+            entry: (memberLogs.get(member.uid) || []).find((entry) =>
+                entry.date === date && (entry.sessionId || entry.date) === item.id)
+        }));
+        const submitted = entries.filter(({ entry }) => hasSubmittedSessionFields(entry, item)).length;
+        const partial = entries.filter(({ entry }) => Boolean(entry) && !hasSubmittedSessionFields(entry, item)).length;
+        const status = document.createElement("p");
+        status.className = "wellness-live-status";
+        status.textContent = `${submitted} of ${roster.length} complete${partial ? ` · ${partial} need new categories` : ""}`;
+        container.append(status);
+        const details = document.createElement("details");
+        details.className = "wellness-live-submissions";
+        details.open = item.status === "open";
+        const summary = document.createElement("summary");
+        summary.textContent = "View live logs";
+        details.append(summary);
         const list = document.createElement("ul");
         list.className = "wellness-history";
-        list.replaceChildren(...matching.map(({ member, entry }) => createHistoryRow(entry, true, member)));
-        if (!matching.length) {
-            const empty = document.createElement("p");
-            empty.className = "wellness-status";
-            empty.textContent = "No entries submitted for this session yet.";
-            container.append(empty);
-        }
-        container.append(list);
+        const visible = submittedOnly.checked ? entries.filter(({ entry }) => hasSubmittedSessionFields(entry, item)) : entries;
+        list.replaceChildren(...visible.map(({ member, entry }) => {
+            if (entry) {
+                const row = createHistoryRow(entry, true, member);
+                if (!hasSubmittedSessionFields(entry, item)) {
+                    const pending = document.createElement("span");
+                    pending.className = "wellness-session-badge";
+                    pending.dataset.state = "closed";
+                    pending.textContent = "New categories needed";
+                    row.append(pending);
+                }
+                return row;
+            }
+            const row = document.createElement("li");
+            row.className = "wellness-history-row";
+            const name = document.createElement("span");
+            name.textContent = `${memberDisplayName(member)}${member.memberId ? ` · ${member.memberId}` : ""}`;
+            const pending = document.createElement("span");
+            pending.className = "wellness-session-badge";
+            pending.dataset.state = "closed";
+            pending.textContent = "Not submitted";
+            row.append(name, pending);
+            return row;
+        }));
+        details.append(list);
+        container.append(details);
     }
 
     function renderTodaySessions() {
@@ -437,7 +500,7 @@ async function initializeWellness(user) {
         byId("sessionTitle").textContent = active.length ? "Today’s wellness sessions"
             : todaySessions.length > 1 ? "Today’s sessions have ended" : "Today’s session has ended";
         byId("sessionFieldsSummary").textContent = active.length
-            ? "Choose an open session to enter your details."
+            ? (canManage ? "Live submissions update below while the session is open." : "Choose an open session to enter your details.")
             : "New entries are closed for today.";
         todaySessionsList.replaceChildren(...todaySessions.map((item) => {
             const card = document.createElement("li");
@@ -465,6 +528,12 @@ async function initializeWellness(user) {
                 actions.append(open);
             }
             if (isAdmin && item.status === "open") {
+                const editCategories = document.createElement("button");
+                editCategories.type = "button";
+                editCategories.className = "wellness-secondary";
+                editCategories.textContent = "Edit categories";
+                editCategories.addEventListener("click", () => void openSessionDialog(item));
+                actions.append(editCategories);
                 const close = document.createElement("button");
                 close.type = "button";
                 close.className = "wellness-secondary";
@@ -490,12 +559,73 @@ async function initializeWellness(user) {
         }
     }
 
-    async function openSessionDialog() {
+    async function openSessionDialog(item = null) {
+        editingSessionId = item?.id || null;
         sessionStatusMessage.textContent = "";
         sessionForm.reset();
-        byId("wellnessSessionDialogTitle").textContent = todaySessions.length ? "Start another wellness session" : "Start a wellness session";
-        sessionForm.querySelector("button[type='submit']").textContent = "Start session";
+        for (const checkbox of sessionForm.querySelectorAll("input[name='sessionField']")) {
+            checkbox.checked = selectedFields(item).includes(checkbox.value);
+        }
+        byId("wellnessSessionDialogTitle").textContent = item
+            ? "Edit active session categories"
+            : todaySessions.length ? "Start another wellness session" : "Start a wellness session";
+        byId("wellnessSessionDialogDescription").textContent = item
+            ? "Update the categories while this session is open. Removing a category clears its saved values and any running screenshot from this session’s logs."
+            : "Select the information to collect. Members may submit once for each session while it is open.";
+        sessionForm.querySelector("button[type='submit']").textContent = item ? "Save categories" : "Start session";
         sessionDialog.showModal();
+    }
+
+    async function saveSessionCategories(item, fields) {
+        const removed = selectedFields(item).filter((field) => !fields.includes(field));
+        const updates = [];
+        for (const member of roster) {
+            const snapshot = await getDoc(entryRef(member.uid, item.id));
+            if (!snapshot.exists()) continue;
+            const entry = snapshot.data();
+            const patch = {};
+            if (removed.includes("running")) {
+                patch.runningDurationMinutes = null;
+                patch.runningDistanceKm = null;
+                patch.runningScreenshotAvailable = false;
+            }
+            if (removed.includes("suryaNamaskar")) patch.suryaNamaskarCount = null;
+            if (removed.includes("weight")) patch.weightKg = null;
+            const remaining = [
+                entry.suryaNamaskarCount != null && !removed.includes("suryaNamaskar"),
+                entry.weightKg != null && !removed.includes("weight"),
+                (entry.runningDistanceKm != null || entry.runningDurationMinutes != null) && !removed.includes("running")
+            ].some(Boolean);
+            if (!remaining && Object.keys(patch).length) {
+                updates.push({ reference: entryRef(member.uid, item.id), removeEntry: true });
+                if (removed.includes("running") && entry.runningScreenshotAvailable) {
+                    updates.push({ reference: evidenceRef(member.uid, item.id), deleteEvidence: true });
+                }
+                continue;
+            }
+            if (Object.keys(patch).length) updates.push({ reference: entryRef(member.uid, item.id), patch });
+            if (removed.includes("running") && entry.runningScreenshotAvailable) {
+                updates.push({ reference: evidenceRef(member.uid, item.id), deleteEvidence: true });
+            }
+        }
+        if (updates.length + 1 > 500) {
+            throw new Error("This session has too many saved entries to change its categories in one save. No changes were made.");
+        }
+        const { id, ...data } = item;
+        const batch = writeBatch(db);
+        batch.set(sessionRef(id), { ...data, fields, updatedBy: user.uid, updatedAt: serverTimestamp() });
+        for (const update of updates) {
+            if (update.removeEntry || update.deleteEvidence) batch.delete(update.reference);
+            else batch.update(update.reference, { ...update.patch, updatedBy: user.uid, updatedAt: serverTimestamp() });
+        }
+        await batch.commit();
+        await loadTodaySession();
+        watchTodaySubmissions();
+        if (selectedSessionId === item.id) {
+            dirty = false;
+            await loadEntry(targetUid, today, item.id);
+        }
+        sessionStatusMessage.textContent = "Session categories updated.";
     }
 
     async function saveSession(event) {
@@ -509,6 +639,13 @@ async function initializeWellness(user) {
         submit.disabled = true;
         sessionStatusMessage.textContent = "Saving session…";
         try {
+            if (editingSessionId) {
+                const item = todaySessions.find((entry) => entry.id === editingSessionId);
+                if (!isAdmin || !item || item.status !== "open") throw new Error("This session is no longer open.");
+                await saveSessionCategories(item, fields);
+                sessionDialog.close();
+                return;
+            }
             const created = await addDoc(collection(db, "wellnessSessions"), {
                 date: today,
                 fields,
@@ -771,10 +908,8 @@ async function initializeWellness(user) {
         if (fields.has("suryaNamaskar") && count === null) return entryError("Enter your Surya Namaskar count.", "suryaCount");
         if (fields.has("weight") && weight === null) return entryError("Enter your weight.", "weightKg");
         if (fields.has("running") && minutes === null && distance === null) return entryError("Enter your running time or distance.", "runningMinutes");
-        if (fields.has("running") && !existingScreenshot && !screenshotInput.files?.[0]) {
-            return entryError("Add a screenshot of your running app to submit running data.", "runningScreenshot");
-        }
-        const editable = canSubmit && targetUid === user.uid && !loadedEntry && session?.status === "open" && selectedDate === today
+        const editable = canSubmit && targetUid === user.uid && ((!loadedEntry && session?.status === "open" && selectedDate === today)
+            || hasAddedFieldsToComplete())
             || editAccessOpen;
         if (!editable) {
             formStatus.textContent = "This entry is locked. Ask an Admin or Host to open editing for this date.";
@@ -854,6 +989,7 @@ async function initializeWellness(user) {
 
     byId("searchByDate").addEventListener("click", () => switchSearchMode("date"));
     byId("searchByMember").addEventListener("click", () => switchSearchMode("member"));
+    submittedOnly.addEventListener("change", renderTodaySessions);
     clearSearchMode();
     memberSearch.addEventListener("input", renderMemberSearch);
     memberSort.addEventListener("change", renderMemberSearch);
@@ -915,6 +1051,7 @@ async function initializeWellness(user) {
         await loadTodaySession();
         await loadPersonalHistory();
         stopSessionListener = onSnapshot(query(collection(db, "wellnessSessions"), where("date", "==", today)), (snapshot) => {
+            const previousSession = session;
             todaySessions = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
                 .sort((first, second) => (first.createdAt?.toMillis?.() ?? 0) - (second.createdAt?.toMillis?.() ?? 0)
                     || first.id.localeCompare(second.id));
@@ -922,7 +1059,25 @@ async function initializeWellness(user) {
             renderTodaySessions();
             if (canManage) watchTodaySubmissions();
             if (selectedSessionId && selectedDate === today) {
-                if (dirty || saving) void updateEditorPermissions();
+                if (dirty || saving) {
+                    const currentFields = new Set(selectedFields(session));
+                    const previousFields = new Set(selectedFields(previousSession));
+                    setSelectedFields(currentFields);
+                    if (previousFields.has("suryaNamaskar") && !currentFields.has("suryaNamaskar")) byId("suryaCount").value = "";
+                    if (previousFields.has("weight") && !currentFields.has("weight")) byId("weightKg").value = "";
+                    if (previousFields.has("running") && !currentFields.has("running")) {
+                        byId("runningMinutes").value = "";
+                        byId("runningDistance").value = "";
+                        screenshotInput.value = "";
+                        existingScreenshot = false;
+                        if (screenshotObjectUrl) URL.revokeObjectURL(screenshotObjectUrl);
+                        screenshotObjectUrl = "";
+                        clearScreenshotPreview();
+                        byId("viewSavedScreenshot").hidden = true;
+                        screenshotStatus.textContent = "Running was removed from this session.";
+                    }
+                    void updateEditorPermissions();
+                }
                 else void loadEntry(targetUid, today, selectedSessionId);
             }
         }, (error) => {
