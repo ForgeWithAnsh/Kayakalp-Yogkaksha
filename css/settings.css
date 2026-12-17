@@ -360,25 +360,6 @@
 }
 
 .settings-content { margin-inline: auto; }
-.settings-control-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-    gap: 9px;
-    margin-top: 14px;
-}
-.settings-control-grid a {
-    display: grid;
-    gap: 4px;
-    padding: 13px;
-    border: 1px solid var(--yoga-line);
-    border-radius: 12px;
-    background: var(--yoga-paper);
-    color: var(--yoga-green-dark);
-    font-weight: 700;
-    text-decoration: none;
-}
-.settings-control-grid a:hover { border-color: var(--yoga-green); }
-.settings-control-grid span, .settings-help { color: var(--yoga-muted); font-size: .88rem; font-weight: 400; }
 .settings-appearance-form, .settings-appearance-options {
     display: grid;
     gap: 8px;

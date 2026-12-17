@@ -27,7 +27,6 @@ if (user) {
 async function initializeSettings(user) {
     if (await roleHasPermission(user.role, "manageLocations").catch(() => false)) initializeLocationSettings();
     if (isAdmin()) {
-        document.getElementById("adminControlCenter").hidden = false;
         document.getElementById("homeAppearanceSettings").hidden = false;
         void initializeHomeAppearance();
         initializePermissionEditor();
