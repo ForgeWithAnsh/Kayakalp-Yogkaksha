@@ -71,6 +71,21 @@
         </section>
     </main>
 
+    <dialog class="announcement-author-dialog" id="announcementAuthorDialog" aria-labelledby="announcementAuthorTitle">
+        <button class="announcement-menu-close" id="closeAnnouncementAuthor" type="button" aria-label="Close host profile">×</button>
+        <div class="announcement-author-profile-heading">
+            <span class="announcement-author-profile-avatar" id="announcementAuthorPhoto"></span>
+            <div>
+                <h2 id="announcementAuthorTitle">Host profile</h2>
+                <p id="announcementAuthorLocation"></p>
+            </div>
+        </div>
+        <p id="announcementAuthorAge"></p>
+        <p id="announcementAuthorExperience"></p>
+        <p class="announcement-author-introduction" id="announcementAuthorIntroduction"></p>
+        <p class="announcement-status" id="announcementAuthorStatus" role="status"></p>
+    </dialog>
+
     <dialog class="announcement-pin-dialog announcement-camera-dialog" id="announcementCameraDialog" aria-labelledby="announcementCameraTitle">
         <h2 id="announcementCameraTitle">Take a photo</h2>
         <video id="announcementCameraPreview" autoplay muted playsinline></video>
@@ -85,7 +100,13 @@
     <template id="announcementCardTemplate">
         <article class="announcement-card" tabindex="0" aria-haspopup="dialog">
             <header class="announcement-card-header">
-                <span class="announcement-labels"></span>
+                <div class="announcement-card-topline">
+                    <button class="announcement-author" type="button" aria-label="View publisher’s public host profile">
+                        <span class="announcement-author-avatar"></span>
+                        <span class="announcement-author-name">Host profile</span>
+                    </button>
+                    <span class="announcement-labels"></span>
+                </div>
                 <h2 class="announcement-title"></h2>
             </header>
             <div class="announcement-message"></div>

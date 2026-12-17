@@ -1,3 +1,5 @@
+import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { db } from "./firebase.js";
 import {
     announcementViewerKey, deleteAnnouncement, loadAnnouncementMedia, markAnnouncementRead,
     pinAnnouncement, setAnnouncementReaction, subscribeToAnnouncementReactions, subscribeToAnnouncementReads,
@@ -9,6 +11,8 @@ import { announcementReactions, canEditAnnouncement, isPinned, sortAnnouncements
 import { getSessionDate, SESSION_TIME_ZONE } from "./date.js";
 import { checkSession, goToPage } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
+import { formatHostExperience, hostExperienceMonths } from "./host-profile.js";
+import { renderProfilePhoto } from "./profile-photo.js";
 
 const user = await checkSession().catch(() => null);
 if (user?.role === "visitor") goToPage("../pages/login.html");
@@ -109,12 +113,45 @@ function initializeAnnouncements(user) {
         dateStyle: "medium", timeStyle: "short", timeZone: SESSION_TIME_ZONE
     });
     const cards = new Map();
+    const publicProfiles = new Map();
+    const authorDialog = document.getElementById("announcementAuthorDialog");
+    const authorPhoto = document.getElementById("announcementAuthorPhoto");
+    const authorTitle = document.getElementById("announcementAuthorTitle");
+    const authorLocation = document.getElementById("announcementAuthorLocation");
+    const authorAge = document.getElementById("announcementAuthorAge");
+    const authorExperience = document.getElementById("announcementAuthorExperience");
+    const authorIntroduction = document.getElementById("announcementAuthorIntroduction");
+    const authorStatus = document.getElementById("announcementAuthorStatus");
+    document.getElementById("closeAnnouncementAuthor").addEventListener("click", () => authorDialog.close());
+    authorDialog.addEventListener("click", (event) => {
+        if (event.target === authorDialog) authorDialog.close();
+    });
     const marking = new Set();
     let announcements = [];
     let readIds;
     let loaded = false;
     let feedError = false;
     let activeMenu;
+
+    function loadPublicProfile(uid) {
+        if (!publicProfiles.has(uid)) {
+            publicProfiles.set(uid, getDoc(doc(db, "hosts", uid)).then((snapshot) => snapshot.exists() ? snapshot.data() : null)
+                .catch(() => null));
+        }
+        return publicProfiles.get(uid);
+    }
+
+    function showAuthorProfile(profile) {
+        authorTitle.textContent = profile?.name || "Host profile unavailable";
+        authorLocation.textContent = profile?.location || "";
+        authorAge.textContent = Number.isInteger(profile?.age) ? `Age: ${profile.age}` : "";
+        const experience = profile ? hostExperienceMonths(profile, getSessionDate()) : null;
+        authorExperience.textContent = experience === null ? "" : `Experience: ${formatHostExperience(experience)}`;
+        authorIntroduction.textContent = profile?.introduction || "";
+        authorStatus.textContent = profile ? "" : "This publisher has not added a public About Hosts profile.";
+        renderProfilePhoto(authorPhoto, profile?.name || "Host profile unavailable", profile?.photoDataUrl || "");
+        authorDialog.showModal();
+    }
     const observer = new IntersectionObserver((entries) => {
         for (const entry of entries) {
             cards.get(entry.target.dataset.announcementId)?.setVisibility(entry.intersectionRatio >= .01);
@@ -144,6 +181,9 @@ function initializeAnnouncements(user) {
         const menu = find(".announcement-menu");
         const time = find("time");
         const labels = find(".announcement-labels");
+        const authorButton = find(".announcement-author");
+        const authorAvatar = find(".announcement-author-avatar");
+        const authorName = find(".announcement-author-name");
         const title = find(".announcement-title");
         const message = find(".announcement-message");
         const media = find(".announcement-media");
@@ -162,6 +202,37 @@ function initializeAnnouncements(user) {
         let deleting = false;
         let mediaKey;
         let inView = false;
+        let authorId;
+        let authorRequest = 0;
+
+        authorButton.addEventListener("click", () => {
+            const request = authorRequest;
+            const profileUid = authorId;
+            if (!profileUid) { showAuthorProfile(null); return; }
+            void loadPublicProfile(profileUid || "").then((profile) => {
+                if (request === authorRequest && profileUid === authorId) showAuthorProfile(profile);
+            });
+        });
+
+        function updateAuthor() {
+            if (authorId === announcement.createdBy) return;
+            authorId = announcement.createdBy || "";
+            const request = ++authorRequest;
+            authorName.textContent = "Loading public profile…";
+            authorButton.setAttribute("aria-label", "View publisher’s public host profile");
+            renderProfilePhoto(authorAvatar, "Host profile", "");
+            if (!authorId) {
+                authorName.textContent = "Public profile unavailable";
+                return;
+            }
+            void loadPublicProfile(authorId).then((profile) => {
+                if (request !== authorRequest || authorId !== announcement.createdBy) return;
+                const name = profile?.name || "Public profile unavailable";
+                authorName.textContent = name;
+                authorButton.setAttribute("aria-label", `View ${name}’s public host profile`);
+                renderProfilePhoto(authorAvatar, name, profile?.photoDataUrl || "");
+            });
+        }
 
         function clearMedia() {
             mediaGeneration++;
@@ -320,6 +391,7 @@ function initializeAnnouncements(user) {
                 }
                 title.textContent = announcement.title;
                 title.hidden = isInlineAnnouncement(announcement);
+                updateAuthor();
                 if (announcement.messageFormat === "rich1") message.innerHTML = sanitizeAnnouncementMarkup(announcement.message);
                 else message.textContent = announcement.message;
                 message.hidden = !announcement.message;
