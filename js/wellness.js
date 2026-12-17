@@ -28,6 +28,23 @@ function recordSummary(entry) {
     return values.join(" · ") || "No measurements";
 }
 
+const wellnessActionIcons = {
+    screenshot: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="12" cy="12" r="3"></circle><path d="m7 5 1.2-2h7.6L17 5"></path></svg>',
+    history: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"></path><path d="M3 3v5h5m4-1v5l3 2"></path></svg>',
+    edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path></svg>',
+    delete: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18m-2 0-1 14H6L5 6m3 0V4h8v2m-7 4v6m4-6v6"></path></svg>',
+    view: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>',
+    lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 1 1 8 0v3"></path></svg>',
+    unlock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 7.5-2"></path></svg>'
+};
+
+function setWellnessAction(button, icon, label) {
+    button.classList.add("wellness-icon-action");
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.innerHTML = wellnessActionIcons[icon];
+}
+
 async function compressScreenshot(file) {
     if (!file) return "";
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
@@ -398,7 +415,7 @@ async function initializeWellness(user) {
             const screenshot = document.createElement("button");
             screenshot.type = "button";
             screenshot.className = "wellness-secondary";
-            screenshot.textContent = "Screenshot";
+            setWellnessAction(screenshot, "screenshot", "View running screenshot");
             screenshot.addEventListener("click", () => void showScreenshot(member?.uid || targetUid, entry.sessionId || entry.date));
             actions.append(screenshot);
         }
@@ -406,7 +423,7 @@ async function initializeWellness(user) {
             const history = document.createElement("button");
             history.type = "button";
             history.className = "wellness-secondary";
-            history.textContent = "View history";
+            setWellnessAction(history, "history", `View ${memberDisplayName(member)}’s history`);
             history.addEventListener("click", () => void openMemberHistory(member));
             actions.append(history);
         }
@@ -417,7 +434,7 @@ async function initializeWellness(user) {
                 const edit = document.createElement("button");
                 edit.type = "button";
                 edit.className = "wellness-secondary";
-                edit.textContent = "Edit entry";
+                setWellnessAction(edit, "edit", "Edit entry");
                 edit.addEventListener("click", async () => {
                     edit.disabled = true;
                     try {
@@ -431,24 +448,24 @@ async function initializeWellness(user) {
                 const remove = document.createElement("button");
                 remove.type = "button";
                 remove.className = "wellness-secondary";
-                remove.textContent = "Delete entry";
+                setWellnessAction(remove, "delete", "Delete entry");
                 remove.addEventListener("click", () => void deleteWellnessEntry(selectedMember, entry, remove));
                 actions.append(edit, remove);
             } else {
                 const editAccess = document.createElement("button");
                 editAccess.type = "button";
                 editAccess.className = "wellness-secondary";
-                editAccess.textContent = "Check edit access…";
+                setWellnessAction(editAccess, "unlock", "Allow edits for this entry");
                 editAccess.addEventListener("click", () => void toggleMemberEditing(selectedMember, entry.date, sessionId));
                 void canEditDate(entry.date, selectedMember.uid, selectedMember.park || "", sessionId).then((open) => {
-                    editAccess.textContent = open ? "Lock this entry" : "Allow edit";
+                    setWellnessAction(editAccess, open ? "lock" : "unlock", open ? "Lock this entry" : "Allow edits for this entry");
                     editAccess.disabled = !selectedMember.park || selectedMember.park !== user.park;
                     if (editAccess.disabled) editAccess.title = "Hosts can edit logs for their own park only.";
                 });
                 const openEntry = document.createElement("button");
                 openEntry.type = "button";
                 openEntry.className = "wellness-secondary";
-                openEntry.textContent = "View entry";
+                setWellnessAction(openEntry, "view", "View entry");
                 openEntry.addEventListener("click", () => {
                     void loadEntry(selectedMember.uid, entry.date, sessionId).then(() => editor.scrollIntoView({ behavior: "smooth", block: "start" }));
                 });
@@ -927,7 +944,7 @@ async function initializeWellness(user) {
             const open = document.createElement("button");
             open.type = "button";
             open.className = "wellness-secondary";
-            open.textContent = "View history";
+            setWellnessAction(open, "history", `View ${memberDisplayName(member)}’s history`);
             open.addEventListener("click", () => void openMemberHistory(member));
             row.append(avatar, info, open);
             return row;
