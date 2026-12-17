@@ -3,6 +3,7 @@ import { attendanceLabels, describeAttendance, getAttendanceStatus } from "./att
 import { getSessionDate } from "./date.js";
 import { getMemberAttendance } from "./firebase.js";
 import { calculateProgress } from "./statistics.js";
+import { getAttendanceVisibility, watchAttendanceVisibility } from "./attendance-visibility.js";
 
 const historyPageSize = 8;
 const displayDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
@@ -18,6 +19,37 @@ export function initializeProgress(user) {
     const more = byId("moreAttendance");
     let dates = [];
     let renderedDates = 0;
+    let visibility = "all";
+    let loadVersion = 0;
+
+    function clearAttendanceDetails() {
+        dates = [];
+        renderedDates = 0;
+        history.replaceChildren();
+        byId("progressAchievements").replaceChildren();
+        for (const id of ["homeProgressStreak", "monthlyAttendance", "lifetimeSessions", "longestStreak"]) {
+            byId(id).textContent = "";
+        }
+        byId("attendanceHistoryStatus").hidden = true;
+        more.hidden = true;
+    }
+
+    function applyVisibility(value) {
+        visibility = value;
+        clearAttendanceDetails();
+        if (value === "none") {
+            byId("homeProgressLink").hidden = true;
+            section.hidden = true;
+            return;
+        }
+        byId("homeProgressLink").hidden = false;
+        section.hidden = false;
+        for (const id of ["progressStreakMetric", "monthlyProgressCard", "lifetimeProgressCard",
+            "attendanceHistoryCard", "progressAchievementsCard"]) {
+            byId(id).hidden = value === "today";
+        }
+        details.hidden = true;
+    }
 
     function showNextDates() {
         const rows = dates.slice(renderedDates, renderedDates + historyPageSize).map(buildHistoryRow);
@@ -30,16 +62,36 @@ export function initializeProgress(user) {
         more.hidden = renderedDates >= dates.length;
     }
 
-    async function load() {
+    async function load(currentVisibility = null) {
+        const request = ++loadVersion;
         retry.hidden = true;
         message.hidden = false;
         message.textContent = "Loading your progress…";
         try {
+            const nextVisibility = currentVisibility || await getAttendanceVisibility(user.role).catch(() => "none");
+            if (request !== loadVersion) return;
+            applyVisibility(nextVisibility);
+            if (visibility === "none") {
+                return;
+            }
             const today = getSessionDate();
+            if (visibility === "today") {
+                const todayRecord = await getMemberAttendance(user.uid, today);
+                if (request !== loadVersion) return;
+                const status = getAttendanceStatus(todayRecord);
+                const attendance = byId("homeProgressAttendance");
+                attendance.textContent = status === "unmarked" ? "Not marked" : attendanceLabels[status];
+                attendance.dataset.status = status;
+                details.hidden = false;
+                message.hidden = true;
+                return;
+            }
             const days = await getPersonalAttendance(user, today);
+            if (request !== loadVersion) return;
             const stats = calculateProgress(days, today);
             const todayEntry = days.find(({ date }) => date === today);
             const todayRecord = todayEntry ? todayEntry.record : await getMemberAttendance(user.uid, today);
+            if (request !== loadVersion) return;
             const status = getAttendanceStatus(todayRecord);
             const attendance = byId("homeProgressAttendance");
             attendance.textContent = status === "unmarked" ? "Not marked" : attendanceLabels[status];
@@ -62,15 +114,24 @@ export function initializeProgress(user) {
             message.hidden = true;
             if (location.hash === "#progress") section.scrollIntoView();
         } catch {
+            if (request !== loadVersion) return;
             message.textContent = "Couldn’t load your progress.";
             retry.hidden = false;
         }
     }
 
-    section.hidden = false;
+    section.hidden = true;
     more.addEventListener("click", showNextDates);
     retry.addEventListener("click", load);
-    void load();
+    const stopVisibility = watchAttendanceVisibility(user.role, (nextVisibility) => {
+        void load(nextVisibility);
+    }, () => {
+        loadVersion++;
+        applyVisibility("none");
+    });
+    window.addEventListener("pagehide", (event) => {
+        if (!event.persisted) stopVisibility();
+    }, { once: true });
 }
 
 function buildHistoryRow({ date, record }) {

@@ -4,6 +4,7 @@ import { loadRolePermissions, permissionLabels, roleHasPermission, saveRolePermi
 import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { db } from "./firebase.js";
 import { prepareProfilePhoto } from "./profile-photo.js";
+import { attendanceVisibilityOptions, loadAttendanceVisibility, saveAttendanceVisibility } from "./attendance-visibility.js";
 
 const user = await checkSession().catch(() => null);
 if (user) {
@@ -30,6 +31,7 @@ async function initializeSettings(user) {
         document.getElementById("homeAppearanceSettings").hidden = false;
         void initializeHomeAppearance();
         initializePermissionEditor();
+        void initializeAttendanceVisibilityEditor();
     }
 }
 
@@ -163,6 +165,49 @@ async function initializePermissionEditor() {
         } finally { save.disabled = false; }
     });
     matrix.after(save);
+}
+
+async function initializeAttendanceVisibilityEditor() {
+    const section = document.getElementById("attendanceVisibilitySection");
+    const controls = document.getElementById("attendanceVisibilityControls");
+    const status = document.getElementById("attendanceVisibilityStatus");
+    const save = document.getElementById("saveAttendanceVisibility");
+    const labels = { admin: "Admin", host: "Host", moderator: "Moderator", member: "Member" };
+    let values;
+    try {
+        values = await loadAttendanceVisibility();
+    } catch {
+        section.hidden = false;
+        status.textContent = "Could not load attendance visibility settings.";
+        return;
+    }
+    section.hidden = false;
+    for (const role of Object.keys(labels)) {
+        const row = document.createElement("label");
+        row.className = "attendance-visibility-row";
+        const title = document.createElement("span");
+        title.textContent = labels[role];
+        const select = document.createElement("select");
+        select.setAttribute("aria-label", `${labels[role]} personal attendance visibility`);
+        for (const [value, optionLabel] of Object.entries(attendanceVisibilityOptions)) {
+            select.add(new Option(optionLabel, value));
+        }
+        select.value = values[role];
+        select.addEventListener("change", () => { values[role] = select.value; });
+        row.append(title, select);
+        controls.append(row);
+    }
+    save.disabled = false;
+    save.addEventListener("click", async () => {
+        save.disabled = true;
+        status.textContent = "Saving attendance visibility…";
+        try {
+            values = await saveAttendanceVisibility(values);
+            status.textContent = "Attendance visibility saved.";
+        } catch {
+            status.textContent = "Could not save attendance visibility. Check the Firestore rules and try again.";
+        } finally { save.disabled = false; }
+    });
 }
 
 async function initializeHomeAppearance() {

@@ -141,6 +141,19 @@ service cloud.firestore {
                         && (viewer().role == 'host' || (viewer().role == 'moderator' && date == sessionDate()))));
         }
 
+        function personalAttendanceVisibility() {
+            let config = /databases/$(database)/documents/attendanceVisibility/config;
+            return !exists(config)
+                ? 'all'
+                : get(config).data.roles.get(viewer().role, 'all');
+        }
+
+        function canReadPersonalAttendance(uid, date) {
+            return isOwner(uid) && isApproved()
+                && (personalAttendanceVisibility() == 'all'
+                    || (personalAttendanceVisibility() == 'today' && date == sessionDate()));
+        }
+
         function canManageAttendanceAt(park, date) {
             return rolePermissionEnabled('manageAttendance')
                 && (viewer().role == 'admin'
@@ -372,8 +385,9 @@ service cloud.firestore {
         match /sessions/{date} {
             allow get, list: if isApproved();
             match /attendance/{uid} {
-                allow get: if (isOwner(uid) && isApproved())
-                    || canReadAttendanceAt(resource.data.get('park', ''), date);
+                allow get: if canReadPersonalAttendance(uid, date)
+                    || (isApproved() && uid != request.auth.uid
+                        && canReadAttendanceAt(resource.data.get('park', ''), date));
                 allow list: if canReadAttendanceAt(resource.data.get('park', ''), date);
             }
 
@@ -469,6 +483,19 @@ service cloud.firestore {
                 && request.resource.data.keys().hasOnly(['roles'])
                 && request.resource.data.roles is map
                 && request.resource.data.roles.keys().hasOnly(['admin', 'host', 'moderator', 'member']);
+        }
+
+        match /attendanceVisibility/config {
+            allow get: if isApproved();
+            allow create, update: if hasRole(['admin'])
+                && request.resource.data.keys().hasOnly(['roles'])
+                && request.resource.data.roles is map
+                && request.resource.data.roles.keys().hasOnly(['admin', 'host', 'moderator', 'member'])
+                && request.resource.data.roles.keys().hasAll(['admin', 'host', 'moderator', 'member'])
+                && request.resource.data.roles.admin in ['all', 'today', 'none']
+                && request.resource.data.roles.host in ['all', 'today', 'none']
+                && request.resource.data.roles.moderator in ['all', 'today', 'none']
+                && request.resource.data.roles.member in ['all', 'today', 'none'];
         }
 
         function validRoutineCategory(category) {

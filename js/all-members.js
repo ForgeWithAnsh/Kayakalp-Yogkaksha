@@ -157,11 +157,9 @@ function initializeMembers(user) {
         status.textContent = "Loading members…";
         try {
             members = await getUsersByApprovalStatus("approved");
-            const configured = await listLocations().catch(() => null);
-            const memberLocations = [...new Set(members.map((member) => member.park).filter(Boolean))];
-            const locations = configured ?? memberLocations;
-            const locationOrder = new Map((configured ?? []).map((name, index) => [name, index]));
-            locations.sort((a, b) => (locationOrder.get(a) ?? Infinity) - (locationOrder.get(b) ?? Infinity) || nameOrder.compare(a, b));
+            // listLocations() is the single source for the order shown in the
+            // settings page. Don't silently replace that order with a local sort.
+            const locations = await listLocations();
             location.append(...locations.map((item) => new Option(item, item)));
             loaded = true;
             renderMembers();

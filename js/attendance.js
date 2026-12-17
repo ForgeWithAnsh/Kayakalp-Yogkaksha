@@ -116,7 +116,6 @@ function openAttendance(user) {
     }
 
     const draft = new Map();
-    const knownLocations = new Set();
     let rows = [];
     let page = 0;
     let requestId = 0;
@@ -251,10 +250,9 @@ function openAttendance(user) {
     function updateLocations({ members, records }) {
         if (parkScoped) return;
         const selected = locationSelect.value;
-        for (const { park } of [...members, ...records]) {
-            if (park) knownLocations.add(park);
-        }
-        const options = configuredLocations ?? [...knownLocations].sort((a, b) => a.localeCompare(b));
+        // Location menus follow the saved settings order. If settings could
+        // not be loaded, don't invent a different order from attendance data.
+        const options = configuredLocations ?? [];
         locationSelect.replaceChildren(new Option("All Locations", ""), ...options.map((park) => new Option(park, park)));
         locationSelect.value = selected;
     }

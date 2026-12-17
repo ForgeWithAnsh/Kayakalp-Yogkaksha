@@ -138,18 +138,18 @@
 
             <div class="progress-layout" id="progressDetails" hidden>
                 <dl class="progress-overview">
-                    <div><dt>Current streak</dt><dd id="homeProgressStreak"></dd></div>
+                    <div id="progressStreakMetric"><dt>Current streak</dt><dd id="homeProgressStreak"></dd></div>
                     <div><dt>Today’s attendance</dt><dd><span class="progress-badge" id="homeProgressAttendance"></span></dd></div>
                 </dl>
 
-                <section class="progress-card" aria-labelledby="monthlyProgressTitle">
+                <section class="progress-card" id="monthlyProgressCard" aria-labelledby="monthlyProgressTitle">
                     <h3 id="monthlyProgressTitle">This month</h3>
                     <dl class="progress-metrics">
                         <div><dt>Present / marked</dt><dd id="monthlyAttendance"></dd></div>
                     </dl>
                 </section>
 
-                <section class="progress-card" aria-labelledby="lifetimeProgressTitle">
+                <section class="progress-card" id="lifetimeProgressCard" aria-labelledby="lifetimeProgressTitle">
                     <h3 id="lifetimeProgressTitle">Lifetime stats</h3>
                     <dl class="progress-metrics">
                         <div><dt>Sessions attended</dt><dd id="lifetimeSessions"></dd></div>
@@ -157,14 +157,14 @@
                     </dl>
                 </section>
 
-                <section class="progress-card progress-history" aria-labelledby="attendanceHistoryTitle">
+                <section class="progress-card progress-history" id="attendanceHistoryCard" aria-labelledby="attendanceHistoryTitle">
                     <h3 id="attendanceHistoryTitle">Attendance history</h3>
                     <p class="progress-message" id="attendanceHistoryStatus" hidden>No class dates are available yet.</p>
                     <ul class="attendance-history" id="attendanceHistory"></ul>
                     <button class="progress-button" id="moreAttendance" type="button" hidden>Show more dates</button>
                 </section>
 
-                <section class="progress-card" aria-labelledby="progressAchievementsTitle">
+                <section class="progress-card" id="progressAchievementsCard" aria-labelledby="progressAchievementsTitle">
                     <h3 id="progressAchievementsTitle">Achievements</h3>
                     <ul class="progress-achievements" id="progressAchievements"></ul>
                 </section>

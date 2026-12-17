@@ -5,6 +5,7 @@
     color: var(--progress-ink);
     font-family: var(--yoga-sans);
 }
+.home-progress[hidden], #homeProgressLink[hidden], #progress [hidden] { display: none !important; }
 
 .home-progress > h2 {
     margin-block-end: 12px;

@@ -61,6 +61,7 @@
 .asana-reorder-handle:active { cursor: grabbing; }
 .asana-reorder-handle svg { width: 19px; height: 19px; fill: currentColor; }
 .asana-editor-row.is-dragging { opacity: .55; outline: 2px dashed #55795a; }
+.asana-reordering, .asana-reordering * { user-select: none !important; -webkit-user-select: none !important; }
 .asana-add-field { display: grid; gap: 6px; margin-top: 16px; font-weight: 600; }
 .asana-add-field input { min-height: 42px; padding: 8px 10px; border: 1px solid #c8cfbf; border-radius: 10px; font: inherit; }
 .yoga-content :focus-visible, .asana-dialog :focus-visible { outline: 2px solid #55795a; outline-offset: 3px; }
