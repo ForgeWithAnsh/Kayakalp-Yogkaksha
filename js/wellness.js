@@ -170,11 +170,11 @@ async function initializeWellness(user) {
     }
 
     async function canEditDate(date, uid = targetUid, park = rosterByUid.get(uid)?.park || (uid === user.uid ? user.park : ""), sessionId = selectedSessionId || date) {
-        if (!date) return false;
+        if (!date || date > today) return false;
         const daySession = await getSession(sessionId);
         if (!daySession) return false;
-        if (!isAdmin && !canManage && uid !== user.uid) return false;
-        if (!isAdmin && (date !== today || !park || park !== user.park)) return false;
+        if (isAdmin) return true;
+        if (!canManage || !park || park !== user.park || rosterByUid.get(uid)?.park !== user.park) return false;
         const access = (await getDoc(memberAccessRef(sessionId, uid))).data();
         return access?.editOpen === true && access?.uid === uid && access?.park === park;
     }
@@ -411,26 +411,49 @@ async function initializeWellness(user) {
             actions.append(history);
         }
         if (canManage) {
-            const edit = document.createElement("button");
-            edit.type = "button";
-            edit.className = "wellness-secondary";
             const selectedMember = member || targetMember;
-            edit.textContent = "Check edit access…";
             const sessionId = entry.sessionId || entry.date;
-            edit.addEventListener("click", () => void toggleMemberEditing(selectedMember, entry.date, sessionId));
-            void canEditDate(entry.date, selectedMember.uid, selectedMember.park || "", sessionId).then((open) => {
-                edit.textContent = open ? "Lock this entry" : "Allow edit";
-                edit.disabled = !isAdmin && entry.date !== today;
-                if (edit.disabled) edit.title = "Hosts can reopen entries for today only.";
-            });
-            const openEntry = document.createElement("button");
-            openEntry.type = "button";
-            openEntry.className = "wellness-secondary";
-            openEntry.textContent = "View entry";
-            openEntry.addEventListener("click", () => {
-                void loadEntry(selectedMember.uid, entry.date, sessionId).then(() => editor.scrollIntoView({ behavior: "smooth", block: "start" }));
-            });
-            actions.append(openEntry, edit);
+            if (isAdmin) {
+                const edit = document.createElement("button");
+                edit.type = "button";
+                edit.className = "wellness-secondary";
+                edit.textContent = "Edit entry";
+                edit.addEventListener("click", async () => {
+                    edit.disabled = true;
+                    try {
+                        await ensureAdminEditSession(entry);
+                        await loadEntry(selectedMember.uid, entry.date, sessionId);
+                        editor.scrollIntoView({ behavior: "smooth", block: "start" });
+                    } catch (error) {
+                        formStatus.textContent = error.message || "Could not open this entry for editing.";
+                    } finally { edit.disabled = false; }
+                });
+                const remove = document.createElement("button");
+                remove.type = "button";
+                remove.className = "wellness-secondary";
+                remove.textContent = "Delete entry";
+                remove.addEventListener("click", () => void deleteWellnessEntry(selectedMember, entry, remove));
+                actions.append(edit, remove);
+            } else {
+                const editAccess = document.createElement("button");
+                editAccess.type = "button";
+                editAccess.className = "wellness-secondary";
+                editAccess.textContent = "Check edit access…";
+                editAccess.addEventListener("click", () => void toggleMemberEditing(selectedMember, entry.date, sessionId));
+                void canEditDate(entry.date, selectedMember.uid, selectedMember.park || "", sessionId).then((open) => {
+                    editAccess.textContent = open ? "Lock this entry" : "Allow edit";
+                    editAccess.disabled = !selectedMember.park || selectedMember.park !== user.park;
+                    if (editAccess.disabled) editAccess.title = "Hosts can edit logs for their own park only.";
+                });
+                const openEntry = document.createElement("button");
+                openEntry.type = "button";
+                openEntry.className = "wellness-secondary";
+                openEntry.textContent = "View entry";
+                openEntry.addEventListener("click", () => {
+                    void loadEntry(selectedMember.uid, entry.date, sessionId).then(() => editor.scrollIntoView({ behavior: "smooth", block: "start" }));
+                });
+                actions.append(openEntry, editAccess);
+            }
         }
         row.append(details, actions);
         return row;
@@ -844,6 +867,43 @@ async function initializeWellness(user) {
         }
     }
 
+    async function ensureAdminEditSession(entry) {
+        const sessionId = entry.sessionId || entry.date;
+        if (await getSession(sessionId)) return sessionId;
+        const fields = [
+            ...(entry.runningDistanceKm != null || entry.runningDurationMinutes != null ? ["running"] : []),
+            ...(entry.suryaNamaskarCount != null ? ["suryaNamaskar"] : []),
+            ...(entry.weightKg != null ? ["weight"] : [])
+        ];
+        if (!fields.length) throw new Error("This entry has no saved measurements to edit.");
+        await setDoc(sessionRef(sessionId), {
+            date: entry.date, fields, status: "closed", adminEditOpen: false,
+            createdBy: user.uid, createdAt: serverTimestamp(),
+            updatedBy: user.uid, updatedAt: serverTimestamp()
+        });
+        return sessionId;
+    }
+
+    async function deleteWellnessEntry(member, entry, button) {
+        if (!window.confirm(`Delete ${memberDisplayName(member)}’s wellness entry for ${dateLabel(entry.date)}?`)) return;
+        button.disabled = true;
+        byId("wellnessDateResultsStatus").textContent = "Deleting wellness entry…";
+        try {
+            const sessionId = entry.sessionId || entry.date;
+            const batch = writeBatch(db);
+            batch.delete(evidenceRef(member.uid, sessionId));
+            batch.delete(entryRef(member.uid, sessionId));
+            await batch.commit();
+            formStatus.textContent = "Wellness entry deleted.";
+            memberLogs.set(member.uid, (memberLogs.get(member.uid) || []).filter((item) => (item.sessionId || item.date) !== sessionId));
+            await showDateEntries(entry.date);
+            await loadStaffDates();
+        } catch (error) {
+            console.error("Could not delete wellness entry", error);
+            byId("wellnessDateResultsStatus").textContent = error.message || "Could not delete this wellness entry.";
+        } finally { button.disabled = false; }
+    }
+
     function renderMemberSearch() {
         const term = memberSearch.value.trim().toLowerCase();
         const list = roster.filter((member) => `${member.fullName || ""} ${member.memberId || ""}`.toLowerCase().includes(term));
@@ -965,6 +1025,8 @@ async function initializeWellness(user) {
                     uploadedBy: user.uid,
                     updatedAt: timestamp
                 });
+            } else if (existingScreenshot && !hasScreenshot) {
+                batch.delete(evidenceRef(targetUid, selectedSessionId));
             }
             await batch.commit();
             dirty = false;

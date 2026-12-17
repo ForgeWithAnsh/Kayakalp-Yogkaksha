@@ -172,7 +172,7 @@ service cloud.firestore {
         function wellnessManagerCanEdit(uid, date) {
             return rolePermissionEnabled('manageWellness')
                 && (viewer().role == 'admin'
-                    || (date == sessionDate() && wellnessManagerCanAccess(uid)));
+                    || (date <= sessionDate() && wellnessManagerCanAccess(uid)));
         }
 
         function wellnessSessionPath(sessionId) {
@@ -190,7 +190,7 @@ service cloud.firestore {
                 && get(accessPath).data.park == targetPark
                 && get(accessPath).data.editOpen == true
                 && (viewer().role == 'admin'
-                    || (rolePermissionEnabled('manageWellness') && date == sessionDate()
+                    || (rolePermissionEnabled('manageWellness') && date <= sessionDate()
                         && targetPark is string && targetPark.size() > 0
                         && viewer().park == targetPark));
         }
@@ -253,14 +253,16 @@ service cloud.firestore {
         }
 
         function canWriteWellness(uid, date, sessionId) {
-            return isApproved() && (wellnessSessionOpen(sessionId) || wellnessEditIsOpen(uid, date, sessionId)) && (
-                (isOwner(uid) && rolePermissionEnabled('submitWellness')
-                    && ((date == sessionDate() && wellnessSessionOpen(sessionId)
-                            && !exists(/databases/$(database)/documents/wellnessLogs/$(uid)/days/$(sessionId)))
-                        || canOwnerCompleteAddedFields(uid, date, sessionId)
-                        || wellnessEditIsOpen(uid, date, sessionId)))
-                || (wellnessManagerCanEdit(uid, date) && wellnessEditIsOpen(uid, date, sessionId))
-            );
+            return isApproved() && exists(wellnessSessionPath(sessionId))
+                && get(wellnessSessionPath(sessionId)).data.date == date
+                && ((isOwner(uid) && rolePermissionEnabled('submitWellness')
+                        && (wellnessSessionOpen(sessionId) || wellnessEditIsOpen(uid, date, sessionId))
+                        && ((date == sessionDate() && wellnessSessionOpen(sessionId)
+                                && !exists(/databases/$(database)/documents/wellnessLogs/$(uid)/days/$(sessionId)))
+                            || canOwnerCompleteAddedFields(uid, date, sessionId)
+                            || wellnessEditIsOpen(uid, date, sessionId)))
+                    || (wellnessManagerCanEdit(uid, date)
+                        && (viewer().role == 'admin' || wellnessEditIsOpen(uid, date, sessionId))));
         }
 
         function wellnessEvidencePath(uid, sessionId) {
@@ -304,11 +306,7 @@ service cloud.firestore {
 
         match /wellnessLogs/{uid}/days/{sessionId} {
             allow get, list: if canReadWellness(uid);
-            allow delete: if hasRole(['admin']) && resource.data.uid == uid
-                && ((categoryRemovedInUpdate(sessionId, 'running')
-                        && (resource.data.runningDistanceKm != null || resource.data.runningDurationMinutes != null))
-                    || (categoryRemovedInUpdate(sessionId, 'weight') && resource.data.weightKg != null)
-                    || (categoryRemovedInUpdate(sessionId, 'suryaNamaskar') && resource.data.suryaNamaskarCount != null));
+            allow delete: if hasRole(['admin']) && resource.data.uid == uid;
             allow create: if canWriteWellness(uid, request.resource.data.date, sessionId)
                 && validWellnessEntry(uid, request.resource.data.date, sessionId, request.resource.data)
                 && request.resource.data.createdBy == request.auth.uid
@@ -338,7 +336,8 @@ service cloud.firestore {
                     && request.resource.data.uploadedBy == request.auth.uid
                     && request.resource.data.updatedAt == request.time;
                 allow delete: if kind == 'running' && hasRole(['admin'])
-                    && categoryRemovedInUpdate(sessionId, 'running');
+                    && (categoryRemovedInUpdate(sessionId, 'running')
+                        || !existsAfter(/databases/$(database)/documents/wellnessLogs/$(uid)/days/$(sessionId)));
             }
         }
 
@@ -376,7 +375,7 @@ service cloud.firestore {
                     && request.resource.data.updatedBy == request.auth.uid
                     && request.resource.data.updatedAt == request.time
                     && (viewer().role == 'admin'
-                        || (rolePermissionEnabled('manageWellness') && get(wellnessSessionPath(sessionId)).data.date == sessionDate()
+                        || (rolePermissionEnabled('manageWellness') && get(wellnessSessionPath(sessionId)).data.date <= sessionDate()
                             && request.resource.data.park == viewer().park));
                 allow delete: if hasRole(['admin']);
             }
