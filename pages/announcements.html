@@ -31,18 +31,17 @@
             <div id="announcementsContainer"></div>
         </section>
 
-        <section class="announcement-editor" id="announcementEditor" aria-labelledby="announcementEditorTitle" hidden>
+        <section class="announcement-editor" id="announcementEditor" aria-label="Announcement composer" hidden>
             <div class="announcement-editor-heading">
-                <h2 id="announcementEditorTitle">New announcement</h2>
                 <button id="cancelAnnouncementButton" type="button" hidden>Cancel edit</button>
             </div>
             <form id="announcementForm">
                 <div id="announcementDraftMedia"></div>
                 <div class="announcement-format-toolbar" id="announcementFormatToolbar" role="toolbar" aria-label="Format selected announcement text" hidden>
-                    <button type="button" data-format="bold" aria-label="Bold selected text" title="Bold"><strong>B</strong></button>
-                    <button type="button" data-format="italic" aria-label="Italic selected text" title="Italic"><em>I</em></button>
-                    <button type="button" data-format="strikethrough" aria-label="Strikethrough selected text" title="Strikethrough"><s>S</s></button>
-                    <button type="button" data-format="bigger" aria-label="Make selected text bigger" title="Bigger">A+</button>
+                    <button type="button" data-format="bold" aria-label="Bold selected text" aria-pressed="false" title="Bold"><strong>B</strong></button>
+                    <button type="button" data-format="italic" aria-label="Italic selected text" aria-pressed="false" title="Italic"><em>I</em></button>
+                    <button type="button" data-format="strikethrough" aria-label="Strikethrough selected text" aria-pressed="false" title="Strikethrough"><s>S</s></button>
+                    <button type="button" data-format="bigger" aria-label="Make selected text bigger" aria-pressed="false" title="Bigger">A+</button>
                 </div>
                 <div class="announcement-compose">
                         <button class="announcement-icon-button" id="announcementTemplatesButton" type="button" aria-label="Choose a template" title="Choose a template" aria-expanded="false" aria-controls="announcementTemplates">

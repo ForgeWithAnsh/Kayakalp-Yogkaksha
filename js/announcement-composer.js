@@ -14,7 +14,6 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
     const editor = byId("announcementEditor");
     const form = byId("announcementForm");
     const draft = byId("announcementDraft");
-    const heading = byId("announcementEditorTitle");
     const submit = byId("sendAnnouncementButton");
     const cancel = byId("cancelAnnouncementButton");
     const templatesButton = byId("announcementTemplatesButton");
@@ -137,7 +136,6 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
         draft.innerHTML = "";
         formatToolbar.hidden = true;
         savedRange = undefined;
-        heading.textContent = "New announcement";
         editing = undefined;
         existingMedia = {};
         blobs.clear();
@@ -155,7 +153,6 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
         editing = announcement;
         draft.innerHTML = announcementDraftMarkup(announcement);
         existingMedia = { ...announcement.media };
-        heading.textContent = "Edit announcement";
         renderDraftMedia();
         resizeDraft();
         refreshControls();
@@ -184,26 +181,81 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
         if (inDraft && !selection.isCollapsed && selection.toString().trim()) {
             savedRange = selection.getRangeAt(0).cloneRange();
             formatToolbar.hidden = false;
+            updateFormatButtons();
         } else if (!formatToolbar.contains(document.activeElement)) {
             savedRange = undefined;
             formatToolbar.hidden = true;
         }
     }
     document.addEventListener("selectionchange", captureDraftSelection);
+    function matchesFormat(element, kind) {
+        if (kind === "bigger") return element.matches("span.announcement-text-bigger");
+        return kind === "bold" ? ["B", "STRONG"].includes(element.tagName)
+            : kind === "italic" ? ["I", "EM"].includes(element.tagName)
+                : ["S", "STRIKE", "DEL"].includes(element.tagName);
+    }
+    function selectionIsFormatted(range, kind) {
+        const contents = range.cloneContents();
+        const walker = document.createTreeWalker(contents, NodeFilter.SHOW_TEXT);
+        let found = false;
+        let allFormatted = true;
+        while (walker.nextNode()) {
+            const textNode = walker.currentNode;
+            if (!textNode.textContent.length) continue;
+            found = true;
+            let parent = textNode.parentElement;
+            let formatted = false;
+            while (parent && parent !== contents) {
+                if (matchesFormat(parent, kind)) { formatted = true; break; }
+                parent = parent.parentElement;
+            }
+            if (!formatted) { allFormatted = false; break; }
+        }
+        return found && allFormatted;
+    }
+    function updateFormatButtons() {
+        if (!savedRange) return;
+        for (const button of formatToolbar.querySelectorAll("[data-format]")) {
+            const active = selectionIsFormatted(savedRange, button.dataset.format);
+            button.setAttribute("aria-pressed", String(active));
+        }
+    }
+    function unwrapFormat(root, kind) {
+        const selectors = {
+            bold: "b, strong", italic: "i, em", strikethrough: "s, strike, del",
+            bigger: "span.announcement-text-bigger"
+        };
+        for (const element of root.querySelectorAll(selectors[kind])) {
+            element.replaceWith(...element.childNodes);
+        }
+    }
     function formatSelection(kind) {
         if (!savedRange || !draft.contains(savedRange.commonAncestorContainer)) return;
         const range = savedRange.cloneRange();
         if (range.collapsed || !range.toString().trim()) return;
-        const wrapper = document.createElement(kind === "bold" ? "strong"
+        const removeFormat = selectionIsFormatted(range, kind);
+        const fragment = range.extractContents();
+        unwrapFormat(fragment, kind);
+        if (!removeFormat) {
+            const wrapper = document.createElement(kind === "bold" ? "strong"
             : kind === "italic" ? "em" : kind === "strikethrough" ? "s" : "span");
-        if (kind === "bigger") wrapper.className = "announcement-text-bigger";
-        wrapper.append(range.extractContents());
-        range.insertNode(wrapper);
-        range.selectNodeContents(wrapper);
+            if (kind === "bigger") wrapper.className = "announcement-text-bigger";
+            wrapper.append(fragment);
+            range.insertNode(wrapper);
+            range.selectNodeContents(wrapper);
+        } else {
+            const nodes = [...fragment.childNodes];
+            range.insertNode(fragment);
+            if (nodes.length) {
+                range.setStartBefore(nodes[0]);
+                range.setEndAfter(nodes[nodes.length - 1]);
+            }
+        }
         const selection = window.getSelection();
         selection.removeAllRanges();
         selection.addRange(range);
         savedRange = range.cloneRange();
+        updateFormatButtons();
         draft.focus({ preventScroll: true });
         draft.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "format" }));
     }
