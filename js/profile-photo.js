@@ -1,5 +1,4 @@
 const maxPhotoLength = 48000;
-const maxUploadBytes = 10 * 1024 * 1024;
 
 export function renderProfilePhoto(container, name, photoDataUrl) {
     const initial = name?.trim().charAt(0).toUpperCase() || "K";
@@ -16,8 +15,8 @@ export function renderProfilePhoto(container, name, photoDataUrl) {
 
 export async function prepareProfilePhoto(file) {
     if (!file) return "";
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > maxUploadBytes) {
-        throw new Error("Choose a JPG, PNG, or WebP image up to 10 MB.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        throw new Error("Choose a JPG, PNG, or WebP image.");
     }
 
     let bitmap;
