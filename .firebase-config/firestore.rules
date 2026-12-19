@@ -118,8 +118,8 @@ service cloud.firestore {
                         && resource.data.role in ['member', 'moderator', 'host', 'admin']
                         && request.resource.data.role in ['member', 'moderator', 'host', 'admin'])
                     || (hasRole(['admin'])
-                        && resource.data.role in ['member', 'moderator', 'host']
-                        && request.resource.data.role in ['member', 'moderator', 'host'])
+                        && resource.data.role in ['member', 'moderator', 'host', 'admin']
+                        && request.resource.data.role in ['member', 'moderator', 'host', 'admin'])
                     || (rolePermissionEnabled('manageMembers')
                         && viewer().role == 'host'
                         && resource.data.park == viewer().park

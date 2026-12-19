@@ -82,7 +82,7 @@ export const canManageRoles = isManager;
 
 export function getManageableRoles() {
     if (isDeveloper()) return ["member", "moderator", "host", "admin"];
-    if (isAdmin()) return ["member", "moderator", "host"];
+    if (isAdmin()) return ["member", "moderator", "host", "admin"];
     if (isHost()) return ["member", "moderator"];
     return [];
 }
