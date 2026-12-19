@@ -1,11 +1,10 @@
-import { auth, loginWithGoogle, saveUserData, signUp } from "./firebase.js";
+import { saveUserData, signUp } from "./firebase.js";
 import { setSubmitBusy, setupPasswordVisibility } from "./account-form.js";
 import { getSessionDate } from "./date.js";
 import { listLocations } from "./locations.js";
 import { prepareProfilePhoto } from "./profile-photo.js";
 import { loadCurrentUser, routeAccount } from "./session.js";
 import { bindCurrentLocationButton } from "./current-location.js";
-import { googleAuthErrorMessage } from "./google-auth-errors.js";
 
 const byId = (id) => document.getElementById(id);
 const fieldNames = ["name", "dob", "gender", "phone", "email", "address", "park", "health", "password", "confirmPassword"];
@@ -14,54 +13,6 @@ const form = byId("signupForm");
 const submit = byId("signupButton");
 const status = byId("signupError");
 bindCurrentLocationButton("useCurrentLocationButton", "addressInput", "signupError");
-let googleSignup = false;
-
-function prepareGoogleSignup(user) {
-    googleSignup = true;
-    fields.name.value = user.displayName || "";
-    fields.email.value = user.email || "";
-    fields.password.required = false;
-    fields.confirmPassword.required = false;
-    for (const id of ["passwordInput", "confirmPasswordInput"]) byId(id).closest(".input-group").hidden = true;
-    byId("googleSignupStatus").textContent = "Google connected. Complete your profile and submit the form.";
-    fields.dob.focus();
-}
-
-byId("googleSignupButton").addEventListener("click", async (event) => {
-    const button = event.currentTarget;
-    const googleStatus = byId("googleSignupStatus");
-    button.disabled = true;
-    googleStatus.textContent = "";
-    try {
-        const user = await loginWithGoogle();
-        try {
-            routeAccount(await loadCurrentUser({ refresh: true }));
-            return;
-        } catch (error) {
-            if (error.code !== "profile/missing") throw error;
-        }
-        prepareGoogleSignup(user);
-    } catch (error) {
-        console.warn("Google account setup failed", error.code ?? "unknown");
-        googleStatus.textContent = googleAuthErrorMessage(error);
-    } finally {
-        button.disabled = false;
-    }
-});
-
-if (new URLSearchParams(location.search).get("google") === "1") {
-    auth.authStateReady().then(async () => {
-        const user = auth.currentUser;
-        if (!user) return;
-        try {
-            routeAccount(await loadCurrentUser({ refresh: true }));
-        } catch (error) {
-            if (error.code === "profile/missing") prepareGoogleSignup(user);
-            else byId("googleSignupStatus").textContent = "We couldn’t load your profile. Try again.";
-        }
-    });
-}
-
 fields.dob.max = getSessionDate();
 fields.phone.addEventListener("input", () => {
     fields.phone.value = fields.phone.value.replace(/\D/g, "").slice(0, 10);
@@ -96,7 +47,7 @@ form.addEventListener("submit", async (event) => {
         fields.name.focus();
         return;
     }
-    if (!googleSignup && fields.password.value !== fields.confirmPassword.value) {
+    if (fields.password.value !== fields.confirmPassword.value) {
         status.textContent = "Passwords do not match.";
         fields.confirmPassword.focus();
         return;

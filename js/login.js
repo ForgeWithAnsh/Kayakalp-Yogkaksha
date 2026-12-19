@@ -1,7 +1,6 @@
-import { loginUser, loginWithGoogle } from "./firebase.js";
+import { loginUser } from "./firebase.js";
 import { loadCurrentUser, routeAccount } from "./session.js";
 import { setSubmitBusy, setupPasswordVisibility } from "./account-form.js";
-import { googleAuthErrorMessage } from "./google-auth-errors.js";
 
 const byId = (id) => document.getElementById(id);
 const email = byId("emailInput");
@@ -45,24 +44,5 @@ byId("loginForm").addEventListener("submit", async (event) => {
 byId("forgotPasswordButton").addEventListener("click", () => {
     const destination = new URL("forgot-password.html", location.href);
     location.assign(destination);
-});
-byId("googleLoginButton").addEventListener("click", async (event) => {
-    const button = event.currentTarget;
-    button.disabled = true;
-    status.textContent = "";
-    try {
-        await loginWithGoogle();
-        try {
-            routeAccount(await loadCurrentUser({ refresh: true }));
-        } catch (error) {
-            if (error.code !== "profile/missing") throw error;
-            location.assign("signup.html?google=1");
-        }
-    } catch (error) {
-        console.warn("Google sign-in failed", error.code ?? "unknown");
-        status.textContent = googleAuthErrorMessage(error);
-    } finally {
-        button.disabled = false;
-    }
 });
 byId("createAccountButton").addEventListener("click", () => location.assign("signup.html"));
