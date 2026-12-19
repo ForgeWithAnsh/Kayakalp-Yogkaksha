@@ -73,7 +73,9 @@
 .wellness-date-choice { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--yoga-line); border-radius: 12px; background: var(--yoga-paper); color: var(--yoga-ink); text-align: left; font: inherit; font-weight: 700; cursor: pointer; }
 .wellness-date-choice span { color: var(--yoga-muted); font-size: .85rem; font-weight: 500; }
 .wellness-entry-name { color: var(--yoga-ink) !important; font-weight: 700; }
-.wellness-member-row > div:nth-child(2) { flex: 1; }
+.wellness-member-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) 40px; align-items: center; gap: 12px; }
+.wellness-member-row > div:nth-child(2) { min-width: 0; }
+.wellness-member-row > .wellness-icon-action { justify-self: end; }
 .wellness-member-photo-button { flex: 0 0 auto; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
 .wellness-member-avatar { display: grid; width: 48px; height: 48px; overflow: hidden; place-items: center; border: 1px solid var(--yoga-line); border-radius: 50%; background: #e6efe2; color: var(--yoga-green-dark); font-weight: 750; }
 .wellness-member-avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -88,8 +90,6 @@
     .wellness-session-status { align-items: flex-start; }
     .wellness-search-tools { grid-template-columns: 1fr; }
     .wellness-live-filters { grid-template-columns: 1fr; }
-    .wellness-member-row { flex-direction: row; align-items: center; }
-    .wellness-member-row .wellness-secondary { width: 100%; }
     .wellness-form-grid { grid-template-columns: 1fr; }
     .wellness-history-actions .wellness-secondary { flex: 1; }
     .wellness-actions { justify-content: stretch; }
