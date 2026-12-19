@@ -2,9 +2,14 @@ rules_version = '2';
 
 service firebase.storage {
     match /b/{bucket}/o {
+        function isDeveloper() {
+            return request.auth != null && request.auth.token.email == 'forgewithansh@gmail.com';
+        }
+
         function approvedOwner(uid) {
             return request.auth != null && request.auth.uid == uid
-                && firestore.get(/databases/(default)/documents/users/$(uid)).data.approvalStatus == 'approved';
+                && (isDeveloper()
+                    || firestore.get(/databases/(default)/documents/users/$(uid)).data.approvalStatus == 'approved');
         }
 
         function announcementViewer() {
@@ -12,7 +17,8 @@ service firebase.storage {
         }
 
         function approvedViewer() {
-            return request.auth != null && announcementViewer().approvalStatus == 'approved';
+            return isDeveloper()
+                || (request.auth != null && announcementViewer().approvalStatus == 'approved');
         }
 
         function configuredPermission(permission) {
@@ -21,17 +27,17 @@ service firebase.storage {
         }
 
         function rolePermissionEnabled(permission) {
-            return approvedViewer() && (announcementViewer().role == 'admin'
+            return isDeveloper() || (approvedViewer() && (announcementViewer().role == 'admin'
                 || (firestore.exists(/databases/(default)/documents/rolePermissions/config)
                     ? configuredPermission(permission)
                     : ((announcementViewer().role == 'host' && permission in ['uploadYogaVideos', 'publishAnnouncements', 'manageRoutine', 'manageMembers'])
-                        || (announcementViewer().role == 'moderator' && permission == 'manageAttendance'))));
+                        || (announcementViewer().role == 'moderator' && permission == 'manageAttendance')))));
         }
 
         match /announcementMedia/{uid}/{mediaId}/{kind} {
             allow get: if approvedViewer();
             allow create: if ((approvedOwner(uid) && rolePermissionEnabled('publishAnnouncements'))
-                    || (approvedViewer() && announcementViewer().role == 'admin'))
+                    || (isDeveloper() || (approvedViewer() && announcementViewer().role == 'admin')))
                 && mediaId.matches('[0-9a-f]{32}') && request.resource.size > 0
                 && ((kind == 'image' && request.resource.size <= 10 * 1024 * 1024
                         && request.resource.contentType.matches('image/(jpeg|png|webp|gif)'))
@@ -39,7 +45,7 @@ service firebase.storage {
                         && request.resource.contentType.matches('image/jpeg'))
                     || (kind == 'audio' && request.resource.size <= 10 * 1024 * 1024
                         && request.resource.contentType.matches('audio/(webm|ogg|mp4|aac|mpeg|wav|x-m4a)(;.*)?')));
-            allow delete: if approvedViewer() && (announcementViewer().role == 'admin'
+            allow delete: if approvedViewer() && (isDeveloper() || announcementViewer().role == 'admin'
                 || (rolePermissionEnabled('publishAnnouncements') && request.auth.uid == uid));
         }
 

@@ -6,6 +6,7 @@ import { getSessionDate } from "./date.js";
 import { checkSession } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
 import { renderProfilePhoto } from "./profile-photo.js";
+import { developerEmail } from "./developer-access.js";
 
 const byId = (id) => document.getElementById(id);
 const fieldNames = { running: "Running", suryaNamaskar: "Surya Namaskar", weight: "Weight" };
@@ -200,6 +201,7 @@ async function initializeWellness(user) {
         if (!isAdmin && !user.park) throw new Error("Your account has no assigned park.");
         const source = isAdmin ? "users" : "attendanceRoster";
         const filters = [where("approvalStatus", "==", "approved")];
+        if (source === "users") filters.push(where("email", "!=", developerEmail));
         if (!isAdmin) filters.push(where("park", "==", user.park));
         const snapshot = await getDocs(query(collection(db, source), ...filters));
         roster = snapshot.docs.map((item) => ({ uid: item.id, ...item.data() }))

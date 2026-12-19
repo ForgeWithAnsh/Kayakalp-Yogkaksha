@@ -39,9 +39,12 @@ function initializeHosts(user) {
     const cancel = byId("cancelBioButton");
     const deleteEdited = byId("deleteEditedHost");
     const isAdmin = user.role === "admin";
+    const isDeveloper = user.isDeveloper === true;
     const canPublish = isAdmin || user.role === "host";
     const owner = hostProfileOwnerKey(user);
     const removing = new Set();
+
+    add.hidden = isDeveloper;
 
     let profiles = [];
     let order = [];
@@ -63,7 +66,7 @@ function initializeHosts(user) {
     }
 
     function openEditor(host) {
-        if (!canPublish || saving || (host && host.id !== owner && !isAdmin)) return;
+        if (!canPublish || saving || (!host && isDeveloper) || (host && host.id !== owner && !isAdmin)) return;
         if (host && removing.has(host.id)) return;
         if (!host && profiles.some(({ id }) => id === owner)) return;
 

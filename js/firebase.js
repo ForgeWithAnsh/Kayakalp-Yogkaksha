@@ -24,6 +24,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js";
 import { getStorage } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-storage.js";
 import { getSessionDate } from "./date.js";
+import { developerEmail } from "./developer-access.js";
 import { createAnnouncementRepository } from "./firestore-announcements.js";
 
 const app = initializeApp({
@@ -84,7 +85,7 @@ export async function saveUserData(uid, { fullName, dob, gender, phone, address,
 }
 
 function usersByApprovalStatus(status, park) {
-    const filters = [where("approvalStatus", "==", status)];
+    const filters = [where("approvalStatus", "==", status), where("email", "!=", developerEmail)];
     if (park) filters.push(where("park", "==", park));
     return query(collection(db, "users"), ...filters);
 }

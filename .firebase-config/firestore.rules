@@ -6,6 +6,14 @@ service cloud.firestore {
             return request.auth != null;
         }
 
+        function isDeveloper() {
+            return signedIn() && request.auth.token.email == 'forgewithansh@gmail.com';
+        }
+
+        function isDeveloperProfile(data) {
+            return data.get('email', '') == 'forgewithansh@gmail.com';
+        }
+
         function isOwner(uid) {
             return signedIn() && request.auth.uid == uid;
         }
@@ -15,11 +23,11 @@ service cloud.firestore {
         }
 
         function isApproved() {
-            return signedIn() && viewer().approvalStatus == 'approved';
+            return isDeveloper() || (signedIn() && viewer().approvalStatus == 'approved');
         }
 
         function hasRole(roles) {
-            return isApproved() && viewer().role in roles;
+            return isDeveloper() || (isApproved() && viewer().role in roles);
         }
 
         function defaultRolePermission(role, permission) {
@@ -31,9 +39,9 @@ service cloud.firestore {
 
         function rolePermissionEnabled(permission) {
             let config = /databases/$(database)/documents/rolePermissions/config;
-            return isApproved() && (viewer().role == 'admin' || (exists(config)
+            return isDeveloper() || (isApproved() && (viewer().role == 'admin' || (exists(config)
                 ? get(config).data.roles.get(viewer().role, {}).get(permission, defaultRolePermission(viewer().role, permission)) == true
-                : defaultRolePermission(viewer().role, permission)));
+                : defaultRolePermission(viewer().role, permission))));
         }
 
         function isManager() {
@@ -91,21 +99,25 @@ service cloud.firestore {
         }
 
         match /users/{uid} {
-            allow get: if isOwner(uid) || hasRole(['admin'])
+            allow get: if isOwner(uid) || (!isDeveloperProfile(resource.data) && (hasRole(['admin'])
                 || (rolePermissionEnabled('manageMembers')
                     && resource.data.approvalStatus == 'approved'
-                    && (viewer().role != 'host' || resource.data.park == viewer().park));
-            allow list: if hasRole(['admin'])
+                    && (viewer().role != 'host' || resource.data.park == viewer().park))));
+            allow list: if !isDeveloperProfile(resource.data) && (hasRole(['admin'])
                 || (rolePermissionEnabled('manageMembers')
                     && resource.data.approvalStatus == 'approved'
-                    && (viewer().role != 'host' || resource.data.park == viewer().park));
+                    && (viewer().role != 'host' || resource.data.park == viewer().park)));
             allow create: if isOwner(uid) && validRegistration(request.resource.data);
             allow update: if isOwner(uid) && isApproved()
                 && validProfileEdit(resource.data, request.resource.data);
-            allow update: if resource.data.approvalStatus == 'approved'
+            allow update: if !isDeveloperProfile(resource.data)
+                && resource.data.approvalStatus == 'approved'
                 && request.resource.data.approvalStatus == 'approved'
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
-                && ((hasRole(['admin'])
+                && ((isDeveloper()
+                        && resource.data.role in ['member', 'moderator', 'host', 'admin']
+                        && request.resource.data.role in ['member', 'moderator', 'host', 'admin'])
+                    || (hasRole(['admin'])
                         && resource.data.role in ['member', 'moderator', 'host']
                         && request.resource.data.role in ['member', 'moderator', 'host'])
                     || (rolePermissionEnabled('manageMembers')
@@ -118,7 +130,7 @@ service cloud.firestore {
         function canManageRosterPark(park) {
             return isApproved()
                 && (rolePermissionEnabled('manageAttendance') || rolePermissionEnabled('manageWellness'))
-                && (viewer().role == 'admin'
+                && (isDeveloper() || viewer().role == 'admin'
                     || (park is string && park.size() > 0 && viewer().park == park));
         }
 
@@ -138,7 +150,7 @@ service cloud.firestore {
 
         function canReadAttendanceAt(park, date) {
             return rolePermissionEnabled('manageAttendance')
-                && (viewer().role == 'admin'
+                && (isDeveloper() || viewer().role == 'admin'
                     || (park is string && park.size() > 0 && viewer().park == park
                         && (viewer().role == 'host' || (viewer().role == 'moderator' && date == sessionDate()))));
         }
@@ -158,14 +170,14 @@ service cloud.firestore {
 
         function canManageAttendanceAt(park, date) {
             return rolePermissionEnabled('manageAttendance')
-                && (viewer().role == 'admin'
+                && (isDeveloper() || viewer().role == 'admin'
                     || (park is string && park.size() > 0 && viewer().park == park && date == sessionDate()));
         }
 
         function wellnessManagerCanAccess(uid) {
             let target = /databases/$(database)/documents/users/$(uid);
             return rolePermissionEnabled('manageWellness')
-                && (viewer().role == 'admin'
+                && (isDeveloper() || viewer().role == 'admin'
                     || (viewer().park is string && exists(target)
                         && get(target).data.approvalStatus == 'approved'
                         && get(target).data.park == viewer().park));
@@ -173,7 +185,7 @@ service cloud.firestore {
 
         function wellnessManagerCanEdit(uid, date) {
             return rolePermissionEnabled('manageWellness')
-                && (viewer().role == 'admin'
+                && (isDeveloper() || viewer().role == 'admin'
                     || (date <= sessionDate() && wellnessManagerCanAccess(uid)));
         }
 
@@ -191,7 +203,7 @@ service cloud.firestore {
                 && get(accessPath).data.uid == uid
                 && get(accessPath).data.park == targetPark
                 && get(accessPath).data.editOpen == true
-                && (viewer().role == 'admin'
+                && (isDeveloper() || viewer().role == 'admin'
                     || (rolePermissionEnabled('manageWellness') && date <= sessionDate()
                         && targetPark is string && targetPark.size() > 0
                         && viewer().park == targetPark));
@@ -264,7 +276,7 @@ service cloud.firestore {
                             || canOwnerCompleteAddedFields(uid, date, sessionId)
                             || wellnessEditIsOpen(uid, date, sessionId)))
                     || (wellnessManagerCanEdit(uid, date)
-                        && (viewer().role == 'admin' || wellnessEditIsOpen(uid, date, sessionId))));
+                        && (isDeveloper() || viewer().role == 'admin' || wellnessEditIsOpen(uid, date, sessionId))));
         }
 
         function wellnessEvidencePath(uid, sessionId) {
@@ -376,7 +388,7 @@ service cloud.firestore {
                     && request.resource.data.editOpen is bool
                     && request.resource.data.updatedBy == request.auth.uid
                     && request.resource.data.updatedAt == request.time
-                    && (viewer().role == 'admin'
+                    && (isDeveloper() || viewer().role == 'admin'
                         || (rolePermissionEnabled('manageWellness') && get(wellnessSessionPath(sessionId)).data.date <= sessionDate()
                             && request.resource.data.park == viewer().park));
                 allow delete: if hasRole(['admin']);
@@ -540,8 +552,9 @@ service cloud.firestore {
 
         match /hosts/{hostId} {
             allow get, list: if isApproved();
-            allow create: if isManager() && isOwner(hostId) && validHostProfile(request.resource.data);
-            allow update: if (hasRole(['admin']) || (isManager() && isOwner(hostId)))
+            allow create: if !isDeveloper() && isManager() && isOwner(hostId) && validHostProfile(request.resource.data);
+            allow update: if ((hasRole(['admin']) && (!isDeveloper() || !isOwner(hostId)))
+                    || (isManager() && isOwner(hostId) && !isDeveloper()))
                 && validHostProfile(request.resource.data);
             allow delete: if hasRole(['admin']) || (hasRole(['host']) && isOwner(hostId));
         }

@@ -1,4 +1,5 @@
 import { auth, db } from "./firebase.js";
+import { isDeveloperEmail } from "./developer-access.js";
 import { signOut } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 
@@ -24,7 +25,14 @@ export async function loadCurrentUser({ refresh = false } = {}) {
                 error.code = "profile/missing";
                 throw error;
             }
-            return { ...snapshot.data(), uid };
+            const profile = snapshot.data();
+            const developer = isDeveloperEmail(auth.currentUser?.email || profile.email);
+            return {
+                ...profile,
+                email: auth.currentUser?.email || profile.email,
+                ...(developer ? { role: "admin", approvalStatus: "approved", isDeveloper: true } : {}),
+                uid
+            };
         });
     }
 
@@ -43,6 +51,8 @@ export async function loadCurrentUser({ refresh = false } = {}) {
 export function getUserRole() {
     return currentUser ? currentUser.role || "member" : null;
 }
+
+export const isDeveloper = () => currentUser?.isDeveloper === true;
 
 export function getUserPark() {
     return currentUser?.park || null;
@@ -71,6 +81,7 @@ export const canViewFullMemberInformation = isManager;
 export const canManageRoles = isManager;
 
 export function getManageableRoles() {
+    if (isDeveloper()) return ["member", "moderator", "host", "admin"];
     if (isAdmin()) return ["member", "moderator", "host"];
     if (isHost()) return ["member", "moderator"];
     return [];

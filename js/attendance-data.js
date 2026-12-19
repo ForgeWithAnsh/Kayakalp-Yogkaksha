@@ -6,6 +6,7 @@ import {
     where
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { callFunction, db } from "./firebase.js";
+import { developerEmail } from "./developer-access.js";
 
 function documents(snapshot) {
     return snapshot.docs.map((document) => ({ ...document.data(), uid: document.id }));
@@ -14,6 +15,7 @@ function documents(snapshot) {
 async function loadMembers({ park, role }) {
     const collectionName = role === "admin" || role === "host" ? "users" : "attendanceRoster";
     const filters = [where("approvalStatus", "==", "approved")];
+    if (collectionName === "users") filters.push(where("email", "!=", developerEmail));
     if (park) filters.push(where("park", "==", park));
     try {
         const snapshot = await getDocsFromServer(query(collection(db, collectionName), ...filters));
