@@ -1,7 +1,7 @@
 import {
     collection, doc, getDocs, orderBy, query, setDoc, updateDoc, writeBatch
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import { deleteObject, getDownloadURL, ref, uploadBytes } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-storage.js";
+import { deleteObject, getBlob, ref, uploadBytes } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-storage.js";
 import { db, storage } from "./firebase.js";
 import { checkSession } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
@@ -36,6 +36,7 @@ async function initialize(user) {
     let asanas = [];
     let editorAsanas = [];
     let openRequest = 0;
+    let videoObjectUrl = "";
 
     async function loadAsanas() {
         status.textContent = "Loading asanas…";
@@ -88,13 +89,15 @@ async function initialize(user) {
         const canDelete = canUpload && (user.role === "admin" || asana.uploadedBy === user.uid);
         const download = byId("downloadAsanaVideo");
         try {
-            const url = await getDownloadURL(ref(storage, asana.videoPath));
+            const blob = await getBlob(ref(storage, asana.videoPath));
             if (request !== openRequest) return;
+            if (videoObjectUrl) URL.revokeObjectURL(videoObjectUrl);
+            videoObjectUrl = URL.createObjectURL(blob);
             byId("asanaVideoTitle").textContent = asana.name;
             video.hidden = false;
-            video.src = url;
+            video.src = videoObjectUrl;
             download.hidden = false;
-            download.href = url;
+            download.href = videoObjectUrl;
             download.download = `${idFor(asana.name)}-tutorial`;
             deleteVideo.hidden = !canDelete;
             deleteVideo.textContent = asana.uploadedBy === user.uid ? "Delete my video" : "Delete video";
@@ -290,7 +293,14 @@ async function initialize(user) {
     editButton.addEventListener("click", openEditor);
     byId("cancelAsanaEdit").addEventListener("click", () => { editor.close(); void loadAsanas(); });
     search.addEventListener("input", render);
-    videoDialog.addEventListener("close", () => { openRequest++; video.pause(); video.removeAttribute("src"); video.load(); });
+    videoDialog.addEventListener("close", () => {
+        openRequest++;
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+        if (videoObjectUrl) URL.revokeObjectURL(videoObjectUrl);
+        videoObjectUrl = "";
+    });
     editor.addEventListener("click", (event) => { if (event.target === editor) editor.close(); });
     await loadAsanas();
 }

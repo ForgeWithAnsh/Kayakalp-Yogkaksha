@@ -156,7 +156,10 @@ function initializeMembers(user) {
         retry.hidden = true;
         status.textContent = "Loading members…";
         try {
-            members = await getUsersByApprovalStatus("approved");
+            // Host roster queries must include the park constraint because
+            // Firestore rules authorize list queries only when every possible
+            // result is inside the host's own park.
+            members = await getUsersByApprovalStatus("approved", user.role === "host" ? (user.park || "__unassigned_park__") : null);
             // listLocations() is the single source for the order shown in the
             // settings page. Don't silently replace that order with a local sort.
             const locations = await listLocations();

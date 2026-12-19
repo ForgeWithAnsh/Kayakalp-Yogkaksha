@@ -454,6 +454,10 @@ export function initializeAnnouncementComposer(uid, { isAdmin = false } = {}) {
             return;
         }
         const kinds = [...new Set([...Object.keys(existingMedia), ...blobs.keys()])];
+        if ((blobs.get("audio")?.size ?? 0) > 10 * 1024 * 1024) {
+            status.textContent = "Voice messages must be 10 MB or smaller. Record a shorter message and try again.";
+            return;
+        }
         const content = announcementContent(draft.innerHTML, kinds, important || Boolean(editing?.important));
         if (content.message.length > 5000 || (!plainAnnouncementText(content.message).trim() && !kinds.length)) {
             status.textContent = "Enter a message, photo, or voice recording up to 2,000 characters.";

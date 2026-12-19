@@ -92,11 +92,13 @@ service cloud.firestore {
 
         match /users/{uid} {
             allow get: if isOwner(uid) || hasRole(['admin'])
-                || (rolePermissionEnabled('manageMembers') && resource.data.approvalStatus == 'approved');
+                || (rolePermissionEnabled('manageMembers')
+                    && resource.data.approvalStatus == 'approved'
+                    && (viewer().role != 'host' || resource.data.park == viewer().park));
             allow list: if hasRole(['admin'])
-                || (rolePermissionEnabled('manageMembers') && resource.data.approvalStatus == 'approved')
-                || (rolePermissionEnabled('manageMembers') && viewer().role == 'host'
-                    && resource.data.park == viewer().park);
+                || (rolePermissionEnabled('manageMembers')
+                    && resource.data.approvalStatus == 'approved'
+                    && (viewer().role != 'host' || resource.data.park == viewer().park));
             allow create: if isOwner(uid) && validRegistration(request.resource.data);
             allow update: if isOwner(uid) && isApproved()
                 && validProfileEdit(resource.data, request.resource.data);

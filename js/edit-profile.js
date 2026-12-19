@@ -2,6 +2,7 @@ import { prepareProfilePhoto, renderProfilePhoto } from "./profile-photo.js";
 import { updatePersonalProfile } from "./app-data.js";
 import { getSessionDate } from "./date.js";
 import { checkSession, goToPage } from "./session.js";
+import { bindCurrentLocationButton } from "./current-location.js";
 
 const user = await checkSession().catch(() => null);
 if (user) initializeForm(user);
@@ -15,6 +16,7 @@ function initializeForm(profile) {
     const cancelButton = byId("cancelProfileButton");
     const backButton = byId("backButton");
     const status = byId("profileFormStatus");
+    bindCurrentLocationButton("useCurrentLocationButton", "addressInput", "profileFormStatus");
     const inputs = Object.fromEntries(
         ["fullName", "dob", "gender", "phone", "address"].map((field) => [field, byId(field + "Input")])
     );
