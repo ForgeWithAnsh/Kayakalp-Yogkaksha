@@ -505,7 +505,9 @@ async function initializeWellness(user) {
         container.append(status);
         const details = document.createElement("details");
         details.className = "wellness-live-submissions";
-        details.open = item.status === "open";
+        // Ended-session rows are normally collapsed. Open them automatically
+        // when a status filter is selected so the filtered member list is visible.
+        details.open = item.status === "open" || submissionFilter.value !== "all";
         const summary = document.createElement("summary");
         summary.textContent = "View live logs";
         details.append(summary);
