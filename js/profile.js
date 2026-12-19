@@ -1,6 +1,6 @@
 import { renderProfilePhoto } from "./profile-photo.js";
 import { getPersonalAttendance } from "./app-data.js";
-import { checkSession, goToPage, signOutUser } from "./session.js";
+import { checkSession, goToPage } from "./session.js";
 import { calculateProgress } from "./statistics.js";
 
 const user = await checkSession().catch(() => null);
@@ -25,21 +25,6 @@ function initializeProfile(profile) {
 
     byId("backButton").addEventListener("click", () => goToPage("../index.html"));
     byId("editProfileButton").addEventListener("click", () => goToPage("../pages/edit-profile.html"));
-
-    const overlay = byId("logoutPopupOverlay");
-    byId("logoutButton").addEventListener("click", () => overlay.classList.add("show"));
-    byId("logoutCancelButton").addEventListener("click", () => overlay.classList.remove("show"));
-    byId("logoutConfirmButton").addEventListener("click", async (event) => {
-        const button = event.currentTarget;
-        button.disabled = true;
-        try {
-            await signOutUser();
-            goToPage("../pages/login.html");
-        } catch {
-            button.disabled = false;
-            byId("logoutPopupMessage").textContent = "We couldn’t sign you out. Please try again.";
-        }
-    });
 
     getPersonalAttendance(profile).then((rows) => {
         const stats = calculateProgress(rows);
