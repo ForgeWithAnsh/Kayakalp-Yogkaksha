@@ -1,4 +1,4 @@
-import { saveUserData, signUp } from "./firebase.js";
+import { auth, saveUserData, signUp } from "./firebase.js";
 import { setSubmitBusy, setupPasswordVisibility } from "./account-form.js";
 import { getSessionDate } from "./date.js";
 import { listLocations } from "./locations.js";
