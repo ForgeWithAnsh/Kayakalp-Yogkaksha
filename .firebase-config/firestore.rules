@@ -103,7 +103,10 @@ service cloud.firestore {
                 || (rolePermissionEnabled('manageMembers')
                     && resource.data.approvalStatus == 'approved'
                     && (viewer().role != 'host' || resource.data.park == viewer().park))));
-            allow list: if !isDeveloperProfile(resource.data) && (hasRole(['admin'])
+            // Keep the list rule aligned with the client query's `email !=`
+            // constraint so Firestore can prove the hidden developer profile
+            // cannot be included in a list result.
+            allow list: if resource.data.email != 'forgewithansh@gmail.com' && (hasRole(['admin'])
                 || (rolePermissionEnabled('manageMembers')
                     && resource.data.approvalStatus == 'approved'
                     && (viewer().role != 'host' || resource.data.park == viewer().park)));
