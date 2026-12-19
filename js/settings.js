@@ -1,4 +1,4 @@
-import { listLocations, setLocationActive } from "./locations.js";
+import { listLocations, renameLocation, setLocationActive } from "./locations.js";
 import { checkSession, goToPage, isAdmin, signOutUser } from "./session.js";
 import { loadRolePermissions, permissionLabels, roleHasPermission, saveRolePermissions } from "./role-permissions.js";
 import { attendanceVisibilityOptions, loadAttendanceVisibility, saveAttendanceVisibility } from "./attendance-visibility.js";
@@ -54,7 +54,7 @@ function initializeLocationSettings() {
                     [reordered[index], reordered[index + offset]] = [reordered[index + offset], reordered[index]];
                     move.disabled = true;
                     try {
-                        await Promise.all(reordered.map((item, order) => setLocationActive(item.name, item.active, order)));
+                        await Promise.all(reordered.map((item, order) => setLocationActive(item.id, item.name, item.active, order)));
                         await showLocations();
                         status.textContent = "Location order saved.";
                     } catch {
@@ -64,20 +64,36 @@ function initializeLocationSettings() {
                 controls.append(move);
             }
             const active = document.createElement("button");
+            const rename = document.createElement("button");
+            rename.type = "button";
+            rename.textContent = "Rename";
+            rename.addEventListener("click", async () => {
+                const nextName = window.prompt("Edit location name", location.name);
+                if (nextName === null) return;
+                rename.disabled = true;
+                try {
+                    await renameLocation(location.id, nextName);
+                    await showLocations();
+                    status.textContent = "Location renamed. Members and saved records remain assigned to it.";
+                } catch (error) {
+                    status.textContent = error.message || "Could not rename that location.";
+                    rename.disabled = false;
+                }
+            });
             active.type = "button";
             active.textContent = location.active ? "Deactivate" : "Reactivate";
             active.addEventListener("click", async () => {
                 if (location.active && !window.confirm("Remove " + location.name + " from new registrations?")) return;
                 active.disabled = true;
                 try {
-                    await setLocationActive(location.name, !location.active, location.order);
+                    await setLocationActive(location.id, location.name, !location.active, location.order);
                     await showLocations();
                     status.textContent = location.name + (location.active ? " deactivated." : " reactivated.");
                 } catch {
                     status.textContent = "We couldn’t update that location. Try again.";
                 }
             });
-            controls.append(active);
+            controls.append(rename, active);
             entry.append(label, controls);
             return entry;
         }));
@@ -92,7 +108,8 @@ function initializeLocationSettings() {
             const current = await listLocations({ includeInactive: true });
             const enteredName = locationName.value.trim().replace(/\s+/g, " ");
             const existing = current.find((item) => item.name.toLowerCase() === enteredName.toLowerCase());
-            await setLocationActive(existing?.name ?? enteredName, true, existing?.order ?? current.length);
+            const id = existing?.id ?? `loc-${crypto.randomUUID()}`;
+            await setLocationActive(id, existing?.name ?? enteredName, true, existing?.order ?? current.length);
             await showLocations();
             status.textContent = existing ? "That location is already listed; it is now active." : "Location saved.";
             locationName.value = "";

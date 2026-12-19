@@ -4,6 +4,7 @@ import {
 import { db } from "./firebase.js";
 import { submitBugReport } from "./app-data.js";
 import { checkSession } from "./session.js";
+import { getLocationName } from "./locations.js";
 
 const byId = (id) => document.getElementById(id);
 const form = byId("issueReportForm");
@@ -248,8 +249,9 @@ try {
         } else if (canReview) {
             byId("reportPageTitle").textContent = "Check for issues";
             const host = currentUser.role === "host";
+            const hostParkName = host ? await getLocationName(currentUser.park).catch(() => currentUser.park) : "";
             byId("reportPageDescription").textContent = host
-                ? `Review issue reports for ${currentUser.park || "your assigned park"}.`
+                ? `Review issue reports for ${hostParkName || "your assigned park"}.`
                 : "Review issue reports submitted by Members and Moderators across all parks.";
             byId("adminIssuesTitle").textContent = host ? "Reports for your park" : "Submitted issue reports";
             byId("adminIssuesSection").hidden = false;

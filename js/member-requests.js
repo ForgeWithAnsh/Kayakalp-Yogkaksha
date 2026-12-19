@@ -2,6 +2,7 @@ import { getUsersByApprovalStatus, updateApprovalStatus } from "./firebase.js";
 import { checkSession } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
 import { renderProfilePhoto } from "./profile-photo.js";
+import { listLocations } from "./locations.js";
 
 const user = await checkSession({ roles: ["admin", "host"] }).catch(() => null);
 if (user && (user.role === "admin" || await roleHasPermission(user.role, "manageMembers").catch(() => false))) {
@@ -10,7 +11,9 @@ if (user && (user.role === "admin" || await roleHasPermission(user.role, "manage
     document.getElementById("requestStatus").textContent = "Member request access is disabled for your role.";
 }
 
-function initializeRequests(user) {
+async function initializeRequests(user) {
+    const locations = await listLocations({ includeInactive: true }).catch(() => []);
+    const locationNames = new Map(locations.map((location) => [location.id, location.name]));
     const tabs = document.querySelectorAll(".tabButton");
     const status = document.getElementById("requestStatus");
     const actionStatus = document.getElementById("requestActionStatus");
@@ -70,11 +73,13 @@ function initializeRequests(user) {
 
     document.querySelector(".topBar p").textContent = user.role === "admin"
         ? "Review and approve requests across all parks."
-        : `Review requests from ${user.park || "your park"}. Admins handle approvals.`;
+        : `Review requests from ${locationNames.get(user.park) || user.park || "your park"}. Admins handle approvals.`;
 
     function openDetails(request) {
         for (const [id, field] of Object.entries(profileFields)) {
-            document.getElementById(id).textContent = request[field] || "—";
+            document.getElementById(id).textContent = id === "popupPark"
+                ? locationNames.get(request[field]) || request[field] || "—"
+                : request[field] || "—";
         }
         renderProfilePhoto(document.getElementById("requestAvatar"), request.fullName, request.photoDataUrl);
         details.showModal();

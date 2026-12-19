@@ -88,7 +88,7 @@ form.addEventListener("submit", async (event) => {
 });
 
 listLocations({ useRegistrationDefaults: true }).then((locations) => {
-    for (const name of locations) fields.park.add(new Option(name, name));
+    for (const location of locations) fields.park.add(new Option(location.name, location.id));
     if (!locations.length) status.textContent = "Registration is waiting for an available location.";
 }).catch(() => {
     status.textContent = "We couldn’t load locations. Check your connection and reload.";

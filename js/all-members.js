@@ -86,6 +86,7 @@ function initializeMembers(user) {
     const roleStatus = document.getElementById("memberRoleStatus");
 
     let members = [];
+    let locationNames = new Map();
     let selectedMember = null;
     let loaded = false;
     let saving = false;
@@ -102,7 +103,7 @@ function initializeMembers(user) {
             profileGender: member.gender,
             profileDob: birthDate && dateFormat.format(birthDate),
             profileAge: calculateAge(birthDate),
-            profilePark: member.park,
+            profilePark: locationNames.get(member.park) || member.park,
             profileHealth: member.health,
             profileEmail: member.email,
             profileAddress: member.address,
@@ -163,7 +164,8 @@ function initializeMembers(user) {
             // listLocations() is the single source for the order shown in the
             // settings page. Don't silently replace that order with a local sort.
             const locations = await listLocations();
-            location.append(...locations.map((item) => new Option(item, item)));
+            locationNames = new Map(locations.map((item) => [item.id, item.name]));
+            location.append(...locations.map((item) => new Option(item.name, item.id)));
             loaded = true;
             renderMembers();
         } catch (error) {

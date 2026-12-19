@@ -2,6 +2,7 @@ import { renderProfilePhoto } from "./profile-photo.js";
 import { getPersonalAttendance } from "./app-data.js";
 import { checkSession, goToPage } from "./session.js";
 import { calculateProgress } from "./statistics.js";
+import { getLocationName } from "./locations.js";
 
 const user = await checkSession().catch(() => null);
 if (user) initializeProfile(user);
@@ -19,9 +20,11 @@ function initializeProfile(profile) {
         profileDob: profile.dob,
         profilePhone: profile.phone,
         profileEmail: profile.email,
-        profileAddress: profile.address
+        profileAddress: profile.address,
+        profilePark: profile.park
     };
     for (const [id, value] of Object.entries(fields)) byId(id).textContent = value ?? "—";
+    getLocationName(profile.park).then((name) => { byId("profilePark").textContent = name || "—"; }).catch(() => {});
 
     byId("backButton").addEventListener("click", () => goToPage("../index.html"));
     byId("editProfileButton").addEventListener("click", () => goToPage("../pages/edit-profile.html"));

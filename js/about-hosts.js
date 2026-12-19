@@ -43,6 +43,7 @@ function initializeHosts(user) {
     const canPublish = isAdmin || user.role === "host";
     const owner = hostProfileOwnerKey(user);
     const removing = new Set();
+    let locationNames = new Map();
 
     add.hidden = isDeveloper;
 
@@ -78,7 +79,8 @@ function initializeHosts(user) {
         editorTitle.textContent = host ? "Edit host profile" : "Add host profile";
         deleteEdited.hidden = !host;
         hostName.value = host?.name ?? user.fullName ?? "";
-        hostLocation.value = host?.location ?? user.park ?? "";
+        const savedLocation = host?.location ?? user.park ?? "";
+        hostLocation.value = locationNames.get(savedLocation) || savedLocation;
         hostAge.value = host ? (host.age ?? "") : (ageOnDate(user.dob, today) ?? "");
         initialExperience = hostExperienceMonths(host ?? {}, today) ?? 0;
         hostYears.value = Math.floor(initialExperience / 12);
@@ -95,7 +97,7 @@ function initializeHosts(user) {
         const card = template.content.firstElementChild.cloneNode(true);
         renderProfilePhoto(card.querySelector(".host-avatar"), host.name, host.photoDataUrl);
         card.querySelector("h2").textContent = host.name;
-        card.querySelector(".host-branch").textContent = host.location ?? "";
+        card.querySelector(".host-branch").textContent = locationNames.get(host.location) || host.location || "";
         card.querySelector(".host-age").textContent = Number.isInteger(host.age) ? "Age: " + host.age : "";
         const experience = hostExperienceMonths(host, today);
         card.querySelector(".host-experience").textContent = experience === null
@@ -169,14 +171,21 @@ function initializeHosts(user) {
     async function loadHosts() {
         const version = ++loadVersion;
         try {
-            const [snapshot, ordering] = await Promise.all([
+            const [snapshot, ordering, locations] = await Promise.all([
                 getDocs(hosts),
                 getDoc(orderRef).catch((error) => {
                     console.error("Could not load host ordering", error);
                     return null;
-                })
+                }),
+                listLocations({ includeInactive: true }).catch(() => [])
             ]);
             if (version !== loadVersion) return;
+            locationNames = new Map(locations.map((location) => [location.id, location.name]));
+            if (canPublish) {
+                byId("hostLocationOptions").replaceChildren(...locations
+                    .filter((location) => location.active)
+                    .map((location) => new Option(location.name, location.name)));
+            }
             profiles = snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id }))
                 .filter(({ name }) => typeof name === "string" && name.trim());
             order = ordering?.data()?.hostIds ?? [];
@@ -306,11 +315,6 @@ function initializeHosts(user) {
         }
     });
 
-    if (canPublish) {
-        listLocations().then((locations) => {
-            byId("hostLocationOptions").replaceChildren(...locations.map((location) => new Option(location, location)));
-        }).catch(() => {});
-    }
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden && lastRenderDate && lastRenderDate !== getSessionDate()) renderHosts();
     });

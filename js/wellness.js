@@ -7,6 +7,7 @@ import { checkSession } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
 import { renderProfilePhoto } from "./profile-photo.js";
 import { developerEmail } from "./developer-access.js";
+import { listLocations } from "./locations.js";
 
 const byId = (id) => document.getElementById(id);
 const fieldNames = { running: "Running", suryaNamaskar: "Surya Namaskar", weight: "Weight" };
@@ -115,6 +116,7 @@ async function initializeWellness(user) {
     let targetMember = user;
     let roster = [];
     let rosterByUid = new Map([[user.uid, user]]);
+    let locationNames = new Map();
     let loadedEntry = null;
     let existingScreenshot = false;
     let screenshotObjectUrl = "";
@@ -138,6 +140,9 @@ async function initializeWellness(user) {
         byId("wellnessAccessText").textContent = "Your role does not have access to wellness logs.";
         return;
     }
+
+    locationNames = new Map((await listLocations({ includeInactive: true }).catch(() => []))
+        .map((location) => [location.id, location.name]));
 
     editor.hidden = true;
     historyPanel.hidden = false;
@@ -245,6 +250,10 @@ async function initializeWellness(user) {
         return member?.fullName || "Unnamed member";
     }
 
+    function locationDisplayName(park) {
+        return locationNames.get(park) || park || "Wellness session";
+    }
+
     function hasSubmittedSessionFields(entry, item) {
         if (!entry) return false;
         return selectedFields(item).every((field) => field === "suryaNamaskar" ? entry.suryaNamaskarCount != null
@@ -291,13 +300,13 @@ async function initializeWellness(user) {
         const notice = byId("wellnessEntryNotice");
         const sessionOpen = hasOpenTodaySession;
         if (editable) {
-            byId("wellnessFormDescription").textContent = `${dateLabel(selectedDate)} · ${targetMember.park || user.park || "Wellness session"}`;
+            byId("wellnessFormDescription").textContent = `${dateLabel(selectedDate)} · ${locationDisplayName(targetMember.park || user.park)}`;
             notice.textContent = loadedEntry ? "Editing is open for this entry." : "Complete the fields below, then submit your entry.";
         } else if (loadedEntry) {
             byId("wellnessFormDescription").textContent = `${dateLabel(selectedDate)} · submitted entry`;
             notice.textContent = "This entry is saved. An Admin or Host can open editing if a correction is needed.";
         } else if (sessionOpen) {
-            byId("wellnessFormDescription").textContent = `${dateLabel(selectedDate)} · ${targetMember.park || user.park || "Wellness session"}`;
+            byId("wellnessFormDescription").textContent = `${dateLabel(selectedDate)} · ${locationDisplayName(targetMember.park || user.park)}`;
             notice.textContent = targetUid === user.uid
                 ? "Your entry is ready to submit."
                 : "This member has not submitted an entry yet.";

@@ -3,11 +3,12 @@ import { updatePersonalProfile } from "./app-data.js";
 import { getSessionDate } from "./date.js";
 import { checkSession, goToPage } from "./session.js";
 import { bindCurrentLocationButton } from "./current-location.js";
+import { listLocations } from "./locations.js";
 
 const user = await checkSession().catch(() => null);
-if (user) initializeForm(user);
+if (user) void initializeForm(user);
 
-function initializeForm(profile) {
+async function initializeForm(profile) {
     const byId = (id) => document.getElementById(id);
     const avatar = byId("editProfilePhoto");
     const photoInput = byId("editPhotoInput");
@@ -17,8 +18,25 @@ function initializeForm(profile) {
     const backButton = byId("backButton");
     const status = byId("profileFormStatus");
     bindCurrentLocationButton("useCurrentLocationButton", "addressInput", "profileFormStatus");
+    const locationInput = byId("parkInput");
+    const locations = await listLocations({ includeInactive: true }).catch((error) => {
+        console.error("Could not load profile locations", error);
+        status.textContent = "Could not load locations. Check your connection and reload.";
+        return [];
+    });
+    for (const location of locations) {
+        const option = new Option(`${location.name}${location.active ? "" : " (inactive)"}`, location.id);
+        option.disabled = !location.active && location.id !== profile.park;
+        locationInput.add(option);
+    }
+    if (profile.park && !locations.some((location) => location.id === profile.park)) {
+        locationInput.add(new Option(profile.park, profile.park));
+    }
+    locationInput.value = profile.park ?? "";
+    const isHost = profile.role === "host" && !profile.isDeveloper;
+    byId("hostLocationHelp").hidden = !isHost;
     const inputs = Object.fromEntries(
-        ["fullName", "dob", "gender", "phone", "address"].map((field) => [field, byId(field + "Input")])
+        ["fullName", "dob", "gender", "phone", "address", "park"].map((field) => [field, byId(field === "park" ? "parkInput" : field + "Input")])
     );
     for (const [field, input] of Object.entries(inputs)) input.value = profile[field] ?? "";
     renderProfilePhoto(avatar, profile.fullName, profile.photoDataUrl);
@@ -43,7 +61,7 @@ function initializeForm(profile) {
         saveButton.disabled = !dirty || preparingPhoto || saving;
         cancelButton.disabled = backButton.disabled = photoInput.disabled = saving;
         changePhotoButton.disabled = saving;
-        for (const input of Object.values(inputs)) input.disabled = saving;
+        for (const [field, input] of Object.entries(inputs)) input.disabled = saving || (field === "park" && isHost);
     }
 
     const returnToProfile = () => goToPage("../pages/profile.html");
@@ -52,6 +70,7 @@ function initializeForm(profile) {
     changePhotoButton.addEventListener("click", () => photoInput.click());
     for (const input of Object.values(inputs)) {
         input.addEventListener("input", updateActions);
+        input.addEventListener("change", updateActions);
     }
 
     photoInput.addEventListener("change", async () => {
@@ -88,8 +107,9 @@ function initializeForm(profile) {
             (phoneChanged && !/^\d{10}$/.test(values.phone)) ||
             (dobChanged && (!values.dob || values.dob > inputs.dob.max)) ||
             ("gender" in changes && !values.gender) ||
-            ("address" in changes && values.address.length > 500)) {
-            status.textContent = "Check the name, phone number, date of birth, and gender. Keep the address under 500 characters.";
+            ("address" in changes && values.address.length > 500) ||
+            ("park" in changes && (!values.park || values.park.length > 100))) {
+            status.textContent = "Check the name, phone, date of birth, gender, and class location. Keep the address under 500 characters.";
             return;
         }
 

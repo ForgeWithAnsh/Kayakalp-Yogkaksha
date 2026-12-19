@@ -7,7 +7,7 @@ import {
 import { getSessionDate } from "./date.js";
 import { checkSession } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
-import { listLocations } from "./locations.js";
+import { getLocationName, listLocations } from "./locations.js";
 import { renderProfilePhoto } from "./profile-photo.js";
 
 const pageSize = 35;
@@ -124,10 +124,17 @@ function openAttendance(user) {
     let saving = false;
     let selectedDate = getSessionDate();
     let configuredLocations = null;
+    const locationNames = new Map();
 
     date.value = selectedDate;
     date.max = selectedDate;
     scope.textContent = parkScoped ? `${user.park} · daily records` : "All locations · daily records";
+    if (parkScoped && user.park) {
+        void getLocationName(user.park).then((name) => {
+            locationNames.set(user.park, name);
+            scope.textContent = `${name} · daily records`;
+        }).catch(() => {});
+    }
     byId("attendance-location-filter").hidden = parkScoped;
     content.hidden = false;
 
@@ -208,9 +215,10 @@ function openAttendance(user) {
         const info = card.appendChild(document.createElement("div"));
         info.className = "attendance-member-info";
         appendText(info, "strong", member.fullName);
+        const park = record?.park || member.park;
         const details = [
             member.memberId,
-            record?.park || member.park,
+            locationNames.get(park) || park,
             describeAttendance(record)
         ];
         appendText(info, "span", details.filter(Boolean).join(" · "));
@@ -251,7 +259,8 @@ function openAttendance(user) {
         // Location menus follow the saved settings order. If settings could
         // not be loaded, don't invent a different order from attendance data.
         const options = configuredLocations ?? [];
-        locationSelect.replaceChildren(new Option("All Locations", ""), ...options.map((park) => new Option(park, park)));
+        locationSelect.replaceChildren(new Option("All Locations", ""), ...options.map((park) => new Option(park.name, park.id)));
+        options.forEach((park) => locationNames.set(park.id, park.name));
         locationSelect.value = selected;
     }
 
@@ -347,7 +356,8 @@ function openAttendance(user) {
         }
 
         const selection = unmarkedOnly ? changes.slice(0, maxChanges - draft.size) : changes;
-        const area = moderator ? user.park : (locationSelect.value || "all locations");
+        const area = moderator ? (locationNames.get(user.park) || user.park)
+            : (locationSelect.selectedOptions[0]?.textContent || "all locations");
         const group = unmarkedOnly ? "unmarked members" : "all editable members";
         const replacement = !unmarkedOnly && draft.size ? " This replaces your current draft." : "";
         if (!selection.length && !replacement) {
