@@ -1,24 +1,16 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en">
 <head>
-
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1">
-
-    <title>About the Developer</title>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f6ef">
+    <title>About the Developer | Patanjali Kayakalp Yogkaksha</title>
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/about-developer.css">
-
     <link rel="stylesheet" href="../css/access.css">
     <script type="module" src="../js/page-access.js"></script>
     <link rel="stylesheet" href="../css/theme.css">
 </head>
-
 <body data-access="approved">
     <section class="access-status" aria-label="Account access">
         <p role="status">Loading your account…</p>
@@ -27,149 +19,67 @@
             <button type="button" data-sign-out>Sign out</button>
         </div>
     </section>
+    <div class="background paper-background" aria-hidden="true"></div>
 
-    <!-- Background -->
-
-    <div class="background paper-background"></div>
-
-    <div class="about-content">
-
-        <!-- Header -->
-
+    <main class="about-content">
         <header class="about-header">
-
-            <button
-                class="back-button"
-                id="backButton">
-
-                ←
-
-            </button>
-
-            <h1>
-
-                About the Developer
-
-            </h1>
-
+            <button class="back-button" id="backButton" type="button" aria-label="Go back">←</button>
+            <div>
+                <p class="about-eyebrow">THE PEOPLE BEHIND THE APP</p>
+                <h1>About the Developer</h1>
+            </div>
         </header>
 
-
-        <!-- Developer Card -->
-
-        <section class="developer-card">
-
-            <img
-                src="../assets/pfp.jpg"
-                alt="Developer"
-                class="developer-photo">
-
-            <h2>
-
-                Ansh Shakya
-
-            </h2>
-
-            <p class="developer-role">
-
-                App & Web Developer
-
-            </p>
-
+        <section class="developer-card" aria-labelledby="developerName">
+            <span class="developer-monogram" aria-hidden="true">AS</span>
+            <div class="developer-intro">
+                <p class="developer-kicker">DESIGNED &amp; BUILT BY</p>
+                <h2 id="developerName">Ansh Shakya</h2>
+                <p class="developer-role">App &amp; Web Developer</p>
+            </div>
+            <p class="developer-summary">A simple digital space to support the daily practice and smooth running of the yoga classes.</p>
         </section>
 
+        <div class="about-grid">
+            <section class="info-card about-app" aria-labelledby="aboutAppTitle">
+                <p class="card-kicker">THE PROJECT</p>
+                <h2 id="aboutAppTitle">Made for the practice</h2>
+                <p>This app brings class attendance, announcements, yoga routines, wellness tracking and member management together in one place. It is designed to make everyday coordination easier for both members and instructors.</p>
+            </section>
 
-        <!-- About the App -->
+            <section class="info-card contact-card" aria-labelledby="contactTitle">
+                <p class="card-kicker">GET IN TOUCH</p>
+                <h2 id="contactTitle">Contact</h2>
+                <a class="contact-link" href="mailto:forgewithansh@gmail.com">
+                    <span class="contact-icon" aria-hidden="true">✉</span>
+                    <span><small>Email</small><strong>forgewithansh@gmail.com</strong></span>
+                    <span class="contact-arrow" aria-hidden="true">↗</span>
+                </a>
+                <a class="contact-link" href="https://instagram.com/forgewithansh" target="_blank" rel="noopener noreferrer">
+                    <span class="contact-icon" aria-hidden="true">◎</span>
+                    <span><small>Instagram</small><strong>@forgewithansh</strong></span>
+                    <span class="contact-arrow" aria-hidden="true">↗</span>
+                </a>
+                <a class="contact-link" href="https://github.com/forgewithansh" target="_blank" rel="noopener noreferrer">
+                    <span class="contact-icon" aria-hidden="true">⌘</span>
+                    <span><small>GitHub</small><strong>forgewithansh</strong></span>
+                    <span class="contact-arrow" aria-hidden="true">↗</span>
+                </a>
+            </section>
 
-        <section class="info-card">
+            <section class="thanks-card" aria-labelledby="thanksTitle">
+                <span class="thanks-mark" aria-hidden="true">✦</span>
+                <div>
+                    <p class="card-kicker">WITH GRATITUDE</p>
+                    <h2 id="thanksTitle">Special thanks</h2>
+                    <p>Karuna Gupta Ma’am, for trusting me with this project and giving me the opportunity to build it.</p>
+                </div>
+            </section>
+        </div>
 
-            <h3>
-
-                About the App
-
-            </h3>
-
-            <p>
-
-                This application was developed to simplify yoga class management by bringing attendance, announcements, yoga routines, progress tracking and member management together in one place. The primary goal is to save time, improve organization and provide a smooth experience for both members and instructors.
-
-            </p>
-
-        </section>
-
-
-        <!-- Contact -->
-
-        <section class="info-card">
-
-            <h3>
-
-                Contact
-
-            </h3>
-
-            <a
-                href="mailto:forgewithansh@gmail.com"
-                class="contact-link">
-
-                📧 forgewithansh@gmail.com
-
-            </a>
-
-            <a
-                href=""
-                id="instagramLink"
-                class="contact-link">
-
-                📷 Instagram - @forgewithansh
-
-            </a>
-
-            <a
-                href=""
-                id="githubLink"
-                class="contact-link">
-
-                💻 GitHub - forgewithansh
-
-            </a>
-
-        </section>
-
-
-        <!-- Special Thanks -->
-
-        <section class="info-card">
-
-            <h3>
-
-                Special Thanks
-
-            </h3>
-
-            <p>
-
-                Karuna Gupta Ma'am, for trusting me with this project and giving me the opportunity to build this application.
-
-            </p>
-
-        </section>
-
-
-        <!-- Copyright -->
-
-        <p class="copyright">
-
-            © 2026 Ansh Shakya<br>
-
-            All Rights Reserved.
-
-        </p>
-
-    </div>
+        <footer class="about-footer">© 2026 Ansh Shakya <span aria-hidden="true">·</span> Built with care</footer>
+    </main>
 
     <script src="../js/about-developer.js"></script>
-
 </body>
-
 </html>

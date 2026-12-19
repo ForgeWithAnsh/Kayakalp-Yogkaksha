@@ -1,206 +1,228 @@
-/* ==========================================================
-   ABOUT DEVELOPER PAGE
-========================================================== */
-
-.about-content{
-
-    position:relative;
-
-    z-index:1;
-
-    padding:24px 22px 40px;
-
+.about-content {
+    position: relative;
+    z-index: 1;
+    width: min(100% - 36px, 940px);
+    margin: 0 auto;
+    padding: 38px 0 30px;
 }
 
-
-/* ==========================================================
-   HEADER
-========================================================== */
-
-.about-header{
-
-    display:flex;
-
-    align-items:center;
-
-    gap:18px;
-
-    margin-bottom:34px;
-
+.about-header {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 25px;
 }
 
-.about-header h1{
-
-    color:#5B4636;
-
-    font-size:1.7rem;
-
-    font-weight:500;
-
+.about-header .back-button {
+    flex: 0 0 auto;
+    cursor: pointer;
 }
 
-
-/* ==========================================================
-   DEVELOPER CARD
-========================================================== */
-
-.developer-card{
-
-    background:#FFFDF8;
-
-    border:1px solid #E6D3AF;
-
-    border-radius:22px;
-
-    padding:28px 20px;
-
-    text-align:center;
-
-    box-shadow:0 4px 14px rgba(0,0,0,.05);
-
-    margin-bottom:24px;
-
+.about-eyebrow,
+.developer-kicker,
+.card-kicker {
+    margin: 0 0 6px;
+    color: #607667;
+    font-size: .73rem;
+    font-weight: 750;
+    letter-spacing: .13em;
+    text-transform: uppercase;
 }
 
-.developer-photo{
-
-    width:110px;
-
-    height:110px;
-
-    border-radius:50%;
-
-    object-fit:cover;
-
-    border:3px solid #E6D3AF;
-
-    margin-bottom:18px;
-
+.about-header h1 {
+    margin: 0;
+    color: #1f3e30;
+    font: 500 clamp(1.65rem, 4vw, 2.2rem)/1.12 Georgia, "Times New Roman", serif;
 }
 
-.developer-card h2{
-
-    color:#4D392A;
-
-    font-size:1.4rem;
-
-    margin-bottom:6px;
-
+.developer-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 22px;
+    row-gap: 16px;
+    margin-bottom: 20px;
+    padding: clamp(24px, 5vw, 42px);
+    overflow: hidden;
+    border: 1px solid #d5dfd0;
+    border-radius: 26px;
+    background: linear-gradient(125deg, #e7eee2, #f3f5ec 72%);
+    box-shadow: 0 14px 34px rgba(39, 67, 47, .07);
 }
 
-.developer-role{
-
-    color:#7B6551;
-
-    font-size:1rem;
-
+.developer-monogram {
+    display: grid;
+    width: clamp(76px, 13vw, 104px);
+    aspect-ratio: 1;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, .65);
+    border-radius: 50%;
+    background: #28543f;
+    box-shadow: inset 0 0 0 7px rgba(255, 255, 255, .11);
+    color: #fffdf6;
+    font: 500 clamp(1.45rem, 4vw, 2rem)/1 Georgia, "Times New Roman", serif;
+    letter-spacing: .04em;
 }
 
-
-/* ==========================================================
-   INFO CARD
-========================================================== */
-
-.info-card{
-
-    background:#FFFDF8;
-
-    border:1px solid #E6D3AF;
-
-    border-radius:22px;
-
-    padding:20px;
-
-    margin-bottom:20px;
-
-    box-shadow:0 4px 14px rgba(0,0,0,.05);
-
+.developer-intro h2 {
+    margin: 0 0 5px;
+    color: #1b3d2e;
+    font: 500 clamp(1.8rem, 5vw, 2.65rem)/1.08 Georgia, "Times New Roman", serif;
 }
 
-.info-card h3{
-
-    color:#4D392A;
-
-    margin-bottom:14px;
-
-    font-size:1.1rem;
-
+.developer-role {
+    margin: 0;
+    color: #526a5c;
+    font-size: 1rem;
 }
 
-.info-card p{
-
-    color:#6B5745;
-
-    line-height:1.7;
-
+.developer-summary {
+    grid-column: 1 / -1;
+    max-width: 650px;
+    margin: 0;
+    color: #40594b;
+    font-size: clamp(1rem, 2vw, 1.12rem);
+    line-height: 1.7;
 }
 
-
-/* ==========================================================
-   CONTACT LINKS
-========================================================== */
-
-.contact-link{
-
-    display:block;
-
-    text-decoration:none;
-
-    color:var(--yoga-green);
-
-    font-weight:600;
-
-    margin-bottom:14px;
-
-    transition:.2s;
-    background:transparent;
-    border:0;
-    padding:0;
-
+.about-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, .86fr);
+    gap: 18px;
 }
 
-.contact-link:last-child{
-
-    margin-bottom:0;
-
+.info-card,
+.thanks-card {
+    border: 1px solid #dce2d7;
+    border-radius: 21px;
+    background: #fffefa;
+    box-shadow: 0 8px 24px rgba(39, 67, 47, .045);
 }
 
-.contact-link:active{
-
-    opacity:.7;
-
+.info-card {
+    padding: clamp(20px, 3vw, 28px);
 }
 
-
-/* ==========================================================
-   COPYRIGHT
-========================================================== */
-
-.copyright{
-
-    text-align:center;
-
-    color:#7B6551;
-
-    font-size:.9rem;
-
-    line-height:1.8;
-
-    margin-top:12px;
-
+.info-card h2,
+.thanks-card h2 {
+    margin: 0 0 12px;
+    color: #234635;
+    font: 500 1.55rem/1.2 Georgia, "Times New Roman", serif;
 }
 
+.info-card p:not(.card-kicker),
+.thanks-card p:not(.card-kicker) {
+    margin: 0;
+    color: #596b60;
+    line-height: 1.75;
+}
 
-/* ==========================================================
-   MOBILE
-========================================================== */
+.contact-link {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    margin-top: 10px;
+    padding: 10px 8px;
+    border-radius: 13px;
+    color: #244b37;
+    text-decoration: none;
+    transition: background-color .18s ease, transform .18s ease;
+}
 
-@media(max-width:600px){
+.contact-link:hover {
+    transform: translateY(-1px);
+    background: #f0f4ec;
+}
 
-    .about-header h1{
+.contact-link:focus-visible,
+.about-header .back-button:focus-visible {
+    outline: 2px solid #55795a;
+    outline-offset: 3px;
+}
 
-        font-size:1.45rem;
+.contact-icon {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border-radius: 12px;
+    background: #edf2e9;
+    color: #2e5a42;
+    font-size: 1.2rem;
+}
 
-    }
+.contact-link small,
+.contact-link strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 
+.contact-link small {
+    margin-bottom: 3px;
+    color: #718076;
+    font-size: .78rem;
+}
+
+.contact-link strong {
+    font-size: .94rem;
+    font-weight: 650;
+}
+
+.contact-arrow {
+    color: #728477;
+}
+
+.thanks-card {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 21px 25px;
+    background: #f2f4ec;
+}
+
+.thanks-mark {
+    display: grid;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border-radius: 50%;
+    background: #e1eadc;
+    color: #42664e;
+    font-size: 1.2rem;
+}
+
+.thanks-card h2 {
+    margin-bottom: 5px;
+    font-size: 1.35rem;
+}
+
+.about-footer {
+    padding: 24px 10px 0;
+    color: #718076;
+    font-size: .84rem;
+    text-align: center;
+}
+
+.about-footer span {
+    padding: 0 5px;
+    color: #a0aa9f;
+}
+
+@media (max-width: 700px) {
+    .about-content { width: min(100% - 28px, 560px); padding-top: 25px; }
+    .about-grid { grid-template-columns: 1fr; }
+    .thanks-card { grid-column: auto; }
+}
+
+@media (max-width: 420px) {
+    .about-header { gap: 12px; margin-bottom: 18px; }
+    .developer-card { column-gap: 15px; border-radius: 21px; }
+    .contact-link { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 9px; }
+    .contact-icon { width: 34px; height: 34px; }
 }
