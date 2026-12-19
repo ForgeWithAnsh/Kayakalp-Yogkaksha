@@ -192,52 +192,34 @@ async function initialize(user) {
             const row = rowTemplate.content.firstElementChild.cloneNode(true);
             row.dataset.asanaId = asana.id;
             row.querySelector("strong").textContent = asana.name;
-            const handle = row.querySelector(".asana-reorder-handle");
-            handle.setAttribute("aria-label", `Reorder ${asana.name}. Use arrow keys or drag.`);
-            let dragPointerId = null;
-            const finishDrag = (pointerId) => {
-                if (dragPointerId !== pointerId) return;
-                dragPointerId = null;
-                row.classList.remove("is-dragging");
-                document.body.classList.remove("asana-reordering");
-                if (row.hasPointerCapture(pointerId)) row.releasePointerCapture(pointerId);
-                handle.focus({ preventScroll: true });
-            };
-            handle.addEventListener("keydown", (event) => {
-                if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-                    event.preventDefault();
-                    if (event.key === "ArrowUp") row.previousElementSibling?.before(row);
-                    else row.nextElementSibling?.after(row);
-                    handle.focus();
-                }
+            row.querySelector(".asana-move-up").setAttribute("aria-label", `Move ${asana.name} up`);
+            row.querySelector(".asana-move-down").setAttribute("aria-label", `Move ${asana.name} down`);
+            row.querySelector(".asana-move-up").addEventListener("click", (event) => {
+                row.previousElementSibling?.before(row);
+                updateMoveButtons(target);
+                event.currentTarget.focus();
             });
-            row.addEventListener("pointerdown", (event) => {
-                if (event.button !== 0 || !event.isPrimary || event.target.closest("[data-remove]")) return;
-                event.preventDefault();
-                dragPointerId = event.pointerId;
-                row.setPointerCapture(event.pointerId);
-                row.classList.add("is-dragging");
-                document.body.classList.add("asana-reordering");
+            row.querySelector(".asana-move-down").addEventListener("click", (event) => {
+                row.nextElementSibling?.after(row);
+                updateMoveButtons(target);
+                event.currentTarget.focus();
             });
-            row.addEventListener("pointermove", (event) => {
-                if (dragPointerId !== event.pointerId || !row.hasPointerCapture(event.pointerId)) return;
-                event.preventDefault();
-                const other = document.elementFromPoint(event.clientX, event.clientY)?.closest(".asana-editor-row");
-                if (!other || other === row || other.parentElement !== target) return;
-                const bounds = other.getBoundingClientRect();
-                if (event.clientY < bounds.top + bounds.height / 2) other.before(row);
-                else other.after(row);
-            });
-            row.addEventListener("pointerup", (event) => finishDrag(event.pointerId));
-            row.addEventListener("pointercancel", (event) => finishDrag(event.pointerId));
-            row.addEventListener("lostpointercapture", (event) => finishDrag(event.pointerId));
             row.querySelector("[data-remove]").addEventListener("click", () => {
                 const item = editorAsanas.find((entry) => entry.id === asana.id);
                 if (item.videoPath && !window.confirm("This card has a video. Remove the card and its uploaded video?")) return;
                 row.remove();
+                updateMoveButtons(target);
             });
             return row;
         }));
+        updateMoveButtons(target);
+    }
+
+    function updateMoveButtons(target) {
+        [...target.children].forEach((row, index, rows) => {
+            row.querySelector(".asana-move-up").disabled = index === 0;
+            row.querySelector(".asana-move-down").disabled = index === rows.length - 1;
+        });
     }
 
     byId("addAsana").addEventListener("click", () => {

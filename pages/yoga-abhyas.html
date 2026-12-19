@@ -65,11 +65,12 @@
     </dialog>
     <template id="asanaEditorRowTemplate">
         <div class="asana-editor-row">
-            <button class="asana-reorder-handle" type="button" aria-label="Hold and drag to reorder asana" title="Hold and drag to reorder">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="6" r="1.5"/><circle cx="16" cy="6" r="1.5"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/><circle cx="8" cy="18" r="1.5"/><circle cx="16" cy="18" r="1.5"/></svg>
-            </button>
             <strong></strong>
-            <button type="button" data-remove>Remove</button>
+            <div class="asana-row-actions">
+                <button type="button" class="asana-move-up" aria-label="Move asana up" title="Move up">↑</button>
+                <button type="button" class="asana-move-down" aria-label="Move asana down" title="Move down">↓</button>
+                <button type="button" data-remove>Remove</button>
+            </div>
         </div>
     </template>
     <script type="module" src="../js/yoga-abhyas.js"></script>

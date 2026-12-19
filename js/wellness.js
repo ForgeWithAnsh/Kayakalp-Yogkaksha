@@ -559,11 +559,18 @@ async function initializeWellness(user) {
         panel.hidden = false;
         byId("sessionDateLabel").textContent = dateLabel(today);
         const active = todaySessions.filter((item) => item.status === "open" && selectedFields(item).length > 0);
-        byId("sessionTitle").textContent = active.length ? "Today’s wellness sessions"
-            : todaySessions.length > 1 ? "Today’s sessions have ended" : "Today’s session has ended";
+        byId("sessionTitle").textContent = active.length
+            ? "Today’s wellness sessions"
+            : todaySessions.length > 1
+                ? "Today’s sessions have ended"
+                : todaySessions.length === 1
+                    ? "Today’s session has ended"
+                    : "No session has been started today";
         byId("sessionFieldsSummary").textContent = active.length
             ? (canManage ? "Live submissions update below while the session is open." : "Choose an open session to enter your details.")
-            : "New entries are closed for today.";
+            : todaySessions.length
+                ? "New entries are closed for today."
+                : "There are no wellness entries to submit right now.";
         todaySessionsList.replaceChildren(...todaySessions.map((item) => {
             const card = document.createElement("li");
             card.className = "wellness-session-card";
