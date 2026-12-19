@@ -84,21 +84,31 @@ export async function saveUserData(uid, { fullName, dob, gender, phone, address,
     });
 }
 
-function usersByApprovalStatus(status, park) {
-    const filters = [where("approvalStatus", "==", status), where("email", "!=", developerEmail)];
+function usersByApprovalStatus(status, park, emailDirection) {
+    const filters = [where("approvalStatus", "==", status)];
     if (park) filters.push(where("park", "==", park));
+    // Split the `email != developerEmail` condition into two explicit ranges.
+    // Firestore rules can reliably prove each query excludes the hidden
+    // developer profile, whereas a not-equal filter may be denied by rules.
+    filters.push(where("email", emailDirection === "before" ? "<" : ">", developerEmail));
     return query(collection(db, "users"), ...filters);
 }
 
 export async function getUsersByApprovalStatus(status, park) {
-    const snapshot = await getDocs(usersByApprovalStatus(status, park));
-    return snapshot.docs.map((entry) => ({ ...entry.data(), uid: entry.id }));
+    const snapshots = await Promise.all([
+        getDocs(usersByApprovalStatus(status, park, "before")),
+        getDocs(usersByApprovalStatus(status, park, "after"))
+    ]);
+    return snapshots.flatMap((snapshot) => snapshot.docs.map((entry) => ({ ...entry.data(), uid: entry.id })));
 }
 
 async function countUsers(status, park) {
     if (park === "") return 0;
-    const snapshot = await getCountFromServer(usersByApprovalStatus(status, park));
-    return snapshot.data().count;
+    const snapshots = await Promise.all([
+        getCountFromServer(usersByApprovalStatus(status, park, "before")),
+        getCountFromServer(usersByApprovalStatus(status, park, "after"))
+    ]);
+    return snapshots.reduce((count, snapshot) => count + snapshot.data().count, 0);
 }
 
 export function getPendingRequestCount(park) {
