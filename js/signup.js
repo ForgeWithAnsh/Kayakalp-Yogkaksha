@@ -5,6 +5,7 @@ import { listLocations } from "./locations.js";
 import { prepareProfilePhoto } from "./profile-photo.js";
 import { loadCurrentUser, routeAccount } from "./session.js";
 import { bindCurrentLocationButton } from "./current-location.js";
+import { googleAuthErrorMessage } from "./google-auth-errors.js";
 
 const byId = (id) => document.getElementById(id);
 const fieldNames = ["name", "dob", "gender", "phone", "email", "address", "park", "health", "password", "confirmPassword"];
@@ -42,9 +43,7 @@ byId("googleSignupButton").addEventListener("click", async (event) => {
         prepareGoogleSignup(user);
     } catch (error) {
         console.warn("Google account setup failed", error.code ?? "unknown");
-        googleStatus.textContent = error.code === "auth/unauthorized-domain"
-            ? "Google sign-in is not enabled for this website yet. Contact the organizer."
-            : "We couldn’t connect your Google account. Try again.";
+        googleStatus.textContent = googleAuthErrorMessage(error);
     } finally {
         button.disabled = false;
     }

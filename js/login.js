@@ -1,6 +1,7 @@
 import { loginUser, loginWithGoogle } from "./firebase.js";
 import { loadCurrentUser, routeAccount } from "./session.js";
 import { setSubmitBusy, setupPasswordVisibility } from "./account-form.js";
+import { googleAuthErrorMessage } from "./google-auth-errors.js";
 
 const byId = (id) => document.getElementById(id);
 const email = byId("emailInput");
@@ -59,9 +60,7 @@ byId("googleLoginButton").addEventListener("click", async (event) => {
         }
     } catch (error) {
         console.warn("Google sign-in failed", error.code ?? "unknown");
-        status.textContent = error.code === "auth/unauthorized-domain"
-            ? "Google sign-in is not enabled for this website yet. Contact the organizer."
-            : "We couldn’t sign you in with Google. Try again.";
+        status.textContent = googleAuthErrorMessage(error);
     } finally {
         button.disabled = false;
     }
