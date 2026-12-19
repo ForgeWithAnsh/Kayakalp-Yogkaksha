@@ -166,8 +166,12 @@ function initializeMembers(user) {
             location.append(...locations.map((item) => new Option(item, item)));
             loaded = true;
             renderMembers();
-        } catch {
-            status.textContent = "Could not load members.";
+        } catch (error) {
+            console.error("Could not load the member list", error);
+            const reason = error?.code || error?.message;
+            status.textContent = reason
+                ? `Could not load members (${reason}).`
+                : "Could not load members.";
             retry.hidden = false;
         }
     }
