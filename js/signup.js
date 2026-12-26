@@ -12,7 +12,7 @@ const fields = Object.fromEntries(fieldNames.map((name) => [name, byId(name + "I
 const form = byId("signupForm");
 const submit = byId("signupButton");
 const status = byId("signupError");
-bindCurrentLocationButton("useCurrentLocationButton", "addressInput", "signupError");
+bindCurrentLocationButton("useCurrentLocationButton", "addressInput", "currentLocationStatus");
 fields.dob.max = getSessionDate();
 fields.phone.addEventListener("input", () => {
     fields.phone.value = fields.phone.value.replace(/\D/g, "").slice(0, 10);

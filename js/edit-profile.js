@@ -17,7 +17,7 @@ async function initializeForm(profile) {
     const cancelButton = byId("cancelProfileButton");
     const backButton = byId("backButton");
     const status = byId("profileFormStatus");
-    bindCurrentLocationButton("useCurrentLocationButton", "addressInput", "profileFormStatus");
+    bindCurrentLocationButton("useCurrentLocationButton", "addressInput", "currentLocationStatus");
     const locationInput = byId("parkInput");
     const locations = await listLocations({ includeInactive: true }).catch((error) => {
         console.error("Could not load profile locations", error);

@@ -28,6 +28,7 @@ export function bindCurrentLocationButton(buttonId, fieldId, statusId) {
     const field = document.getElementById(fieldId);
     const status = statusId ? document.getElementById(statusId) : null;
     if (!button || !field) return;
+    const originalLabel = button.textContent;
     const report = (message) => { if (status) status.textContent = message; };
     button.addEventListener("click", async () => {
         if (!geoapifyApiKey) {
@@ -41,9 +42,13 @@ export function bindCurrentLocationButton(buttonId, fieldId, statusId) {
         if (field.value.trim() && !window.confirm("Replace your current address with the address found for your location?")) return;
         const previousValue = field.value;
         button.disabled = true;
+        button.classList.add("location-loading");
+        button.setAttribute("aria-busy", "true");
+        button.textContent = "Finding location…";
         report("Getting your location…");
         try {
             const { coords } = await getDevicePosition();
+            button.textContent = "Finding address…";
             report("Looking up your address…");
             const address = await lookupAddress(coords);
             if (!address) throw new Error("No address found.");
@@ -61,6 +66,9 @@ export function bindCurrentLocationButton(buttonId, fieldId, statusId) {
                 : "Could not look up your address. Please enter it manually or try again.");
         } finally {
             button.disabled = false;
+            button.classList.remove("location-loading");
+            button.removeAttribute("aria-busy");
+            button.textContent = originalLabel;
         }
     });
 }

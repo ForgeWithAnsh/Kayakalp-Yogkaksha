@@ -607,3 +607,29 @@ body[data-access="rejected"] .successCircle {
         transition-duration: .01ms !important;
     }
 }
+.location-status {
+    display: block;
+    font-size: 0.875rem;
+    color: inherit;
+}
+
+.location-loading::before {
+    content: "";
+    display: inline-block;
+    width: 0.85em;
+    height: 0.85em;
+    margin-right: 0.55em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: -0.1em;
+    animation: location-spin 0.8s linear infinite;
+}
+
+@keyframes location-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .location-loading::before { animation: none; }
+}
