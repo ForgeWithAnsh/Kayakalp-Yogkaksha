@@ -613,6 +613,13 @@ body[data-access="rejected"] .successCircle {
     color: inherit;
 }
 
+.location-credit {
+    padding: 12px 16px;
+    text-align: center;
+    font-size: .75rem;
+    color: var(--yoga-muted);
+}
+
 .location-loading::before {
     content: "";
     display: inline-block;
@@ -658,7 +665,8 @@ body[data-access="rejected"] .successCircle {
     padding: 0;
     border: 0;
     border-radius: 0;
-    background: none;
+    background: none !important;
+    box-shadow: none;
     text-align: center;
 }
 
