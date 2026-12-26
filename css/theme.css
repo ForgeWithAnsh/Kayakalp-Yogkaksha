@@ -633,3 +633,81 @@ body[data-access="rejected"] .successCircle {
 @media (prefers-reduced-motion: reduce) {
     .location-loading::before { animation: none; }
 }
+
+/* Center the brand above the account form. */
+.account-page :is(.login-page, .signup-page) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100svh;
+    gap: 14px;
+    padding: 20px 16px;
+}
+
+.account-page :is(.login-page, .signup-page) .brand-section {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    text-align: center;
+}
+
+.account-page :is(.login-page, .signup-page) .brand-section .brand-logo {
+    display: block;
+    width: clamp(72px, 12vh, 104px);
+    height: clamp(72px, 12vh, 104px);
+    margin: 0 0 8px;
+    border: 0;
+    border-radius: 50%;
+    object-fit: cover;
+    background: none;
+}
+
+.account-page :is(.login-page, .signup-page) .brand-section h1 {
+    color: var(--yoga-ink);
+    font: 500 clamp(1.4rem, 4vw, 2rem)/1.15 var(--yoga-serif);
+    letter-spacing: -.025em;
+}
+
+.account-page .login-page .login-card {
+    width: min(100%, 400px);
+    padding: clamp(16px, 3vh, 26px);
+}
+
+.account-page .signup-page {
+    justify-content: flex-start;
+}
+
+.account-page .signup-page .signup-card {
+    width: min(100%, 520px);
+}
+
+.account-page .login-page .input-group {
+    margin-bottom: 14px;
+}
+
+.account-page .login-page .login-greeting {
+    margin-block-end: 12px;
+}
+
+@media (max-height: 650px) {
+    .account-page .login-page {
+        gap: 8px;
+        padding-block: 10px;
+    }
+    .account-page .login-page .brand-section .brand-logo {
+        width: 60px;
+        height: 60px;
+        margin-bottom: 4px;
+    }
+}
