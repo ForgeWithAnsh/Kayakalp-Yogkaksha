@@ -45,12 +45,12 @@
     <dialog id="asanaVideoDialog" class="asana-dialog" aria-labelledby="asanaVideoTitle">
         <form method="dialog"><button class="asana-dialog-close" aria-label="Close video">×</button></form>
         <h2 id="asanaVideoTitle"></h2>
-        <video id="asanaVideo" controls playsinline></video>
+        <p id="asanaVideoStatus" role="status"></p>
+        <video id="asanaVideo" controls playsinline preload="auto" hidden></video>
         <div class="yoga-actions-row asana-video-actions">
             <a id="downloadAsanaVideo" class="yoga-action" download>Download video</a>
             <button id="deleteAsanaVideo" class="yoga-action" type="button" hidden>Delete video</button>
         </div>
-        <p id="asanaVideoStatus" role="status"></p>
     </dialog>
 
     <dialog id="asanaEditor" class="asana-dialog asana-editor" aria-labelledby="asanaEditorTitle">

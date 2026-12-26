@@ -52,6 +52,21 @@
 .asana-dialog-close { width: 42px; height: 42px; border: 0; border-radius: 50%; background: #edf1e8; font-size: 1.5rem; cursor: pointer; }
 .asana-dialog h2 { margin: 0 0 14px; }
 .asana-dialog video { display: block; width: 100%; max-height: 65vh; border-radius: 12px; background: #171717; }
+.asana-dialog video[hidden], .asana-video-actions [hidden] { display: none; }
+.asana-video-loading { display: flex; align-items: center; gap: 10px; padding: 16px 0; }
+.asana-video-loading::before {
+    content: "";
+    width: 20px;
+    height: 20px;
+    border: 2px solid #adc0a7;
+    border-top-color: #35583a;
+    border-radius: 50%;
+    animation: asana-spin .8s linear infinite;
+}
+@keyframes asana-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .asana-video-loading::before { animation: none; }
+}
 .asana-dialog > .yoga-action { margin-top: 12px; }
 .asana-editor { width: min(calc(100% - 28px), 620px); }
 .asana-editor-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #e6e9df; }

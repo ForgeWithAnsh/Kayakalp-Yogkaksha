@@ -88,13 +88,30 @@ async function initialize(user) {
         const request = ++openRequest;
         const canDelete = canUpload && (user.role === "admin" || asana.uploadedBy === user.uid);
         const download = byId("downloadAsanaVideo");
+        byId("asanaVideoTitle").textContent = asana.name;
+        video.hidden = true;
+        download.hidden = true;
+        deleteVideo.hidden = true;
+        videoStatus.textContent = "Loading video…";
+        videoStatus.classList.add("asana-video-loading");
+        videoDialog.showModal();
         try {
             const blob = await getBlob(ref(storage, asana.videoPath));
             if (request !== openRequest) return;
             if (videoObjectUrl) URL.revokeObjectURL(videoObjectUrl);
             videoObjectUrl = URL.createObjectURL(blob);
             byId("asanaVideoTitle").textContent = asana.name;
-            video.hidden = false;
+            video.onloadedmetadata = () => {
+                if (request !== openRequest) return;
+                video.hidden = false;
+                videoStatus.classList.remove("asana-video-loading");
+                videoStatus.textContent = "";
+            };
+            video.onerror = () => {
+                if (request !== openRequest) return;
+                videoStatus.classList.remove("asana-video-loading");
+                videoStatus.textContent = "Could not play this video in your browser.";
+            };
             video.src = videoObjectUrl;
             download.hidden = false;
             download.href = videoObjectUrl;
@@ -102,10 +119,9 @@ async function initialize(user) {
             deleteVideo.hidden = !canDelete;
             deleteVideo.textContent = asana.uploadedBy === user.uid ? "Delete my video" : "Delete video";
             deleteVideo.onclick = () => removeVideo(asana, deleteVideo);
-            videoStatus.textContent = "";
-            videoDialog.showModal();
         } catch (error) {
             if (request !== openRequest) return;
+            videoStatus.classList.remove("asana-video-loading");
             if (error.code === "storage/object-not-found" && canDelete) {
                 byId("asanaVideoTitle").textContent = asana.name;
                 video.hidden = true;
@@ -114,10 +130,9 @@ async function initialize(user) {
                 deleteVideo.textContent = "Delete video entry";
                 deleteVideo.onclick = () => removeVideo(asana, deleteVideo);
                 videoStatus.textContent = "The video file is missing. You can remove its entry.";
-                videoDialog.showModal();
                 return;
             }
-            status.textContent = "The tutorial video is unavailable. Ask an admin to check Storage access.";
+            videoStatus.textContent = "The tutorial video is unavailable. Ask an admin to check Storage access.";
         }
     }
 
@@ -277,6 +292,10 @@ async function initialize(user) {
     search.addEventListener("input", render);
     videoDialog.addEventListener("close", () => {
         openRequest++;
+        video.onloadedmetadata = null;
+        video.onerror = null;
+        videoStatus.classList.remove("asana-video-loading");
+        videoStatus.textContent = "";
         video.pause();
         video.removeAttribute("src");
         video.load();
