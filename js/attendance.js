@@ -57,17 +57,9 @@ function makeRows({ members, records }, selectedDate, canEditPark) {
             rows.push({ member, record, editable: canEditPark(member.park || record?.park)
                 && (!record?.park || canEditPark(record.park)) });
         }
-        recordByMember.delete(member.uid);
     }
-    for (const record of recordByMember.values()) {
-        const member = {
-            uid: record.uid,
-            fullName: record.fullName || record.memberId || "Saved member record",
-            memberId: record.memberId,
-            park: record.park
-        };
-        rows.push({ member, record, editable: canEditPark(record.park, true) });
-    }
+    // Attendance documents can outlive a deleted account. Only build rows
+    // from the current approved roster; keep unmatched records in Firestore.
     return rows.sort((a, b) => a.member.fullName.localeCompare(b.member.fullName));
 }
 
