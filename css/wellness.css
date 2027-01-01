@@ -12,10 +12,15 @@
 .wellness-header p:last-child { color: var(--yoga-muted); }
 .wellness-panel { margin-bottom: 18px; padding: clamp(17px, 4vw, 26px); border: 1px solid var(--yoga-line); border-radius: 20px; background: var(--yoga-surface); box-shadow: var(--yoga-shadow); }
 .wellness-panel[hidden], .wellness-field[hidden], .wellness-preview[hidden] { display: none; }
+.wellness-primary[hidden], .wellness-secondary[hidden] { display: none; }
 .wellness-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .wellness-panel h2 { color: var(--yoga-ink); font: 500 1.35rem/1.2 var(--yoga-serif); }
 .wellness-panel-heading p { margin-top: 4px; color: var(--yoga-muted); font-size: .92rem; }
 .wellness-panel-heading > .wellness-field { min-width: min(100%, 260px); }
+.wellness-member-picker > button { text-align: left; overflow-wrap: anywhere; }
+.wellness-picker-results { display: grid; gap: 8px; max-height: min(52vh, 420px); overflow: auto; margin-top: 12px; list-style: none; }
+.wellness-picker-results .wellness-date-choice { cursor: pointer; }
+.wellness-picker-results .wellness-date-choice:hover { border-color: var(--yoga-green); background: #eaf2e6; }
 .wellness-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .wellness-field { display: grid; gap: 7px; color: var(--yoga-ink); font-size: .9rem; font-weight: 650; }
 .wellness-field input, .wellness-field select, .wellness-panel input[type="file"] { min-height: 46px; width: 100%; padding: 9px 11px; border: 1px solid var(--yoga-control-line); border-radius: 11px; background: #fff; color: var(--yoga-ink); font: 400 1rem var(--yoga-sans); }

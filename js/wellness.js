@@ -81,6 +81,10 @@ async function initializeWellness(user) {
     const staffPanel = byId("wellnessStaffHistory");
     const memberField = byId("wellnessMemberField");
     const memberSelect = byId("wellnessMember");
+    const memberPicker = byId("wellnessMemberPicker");
+    const pickerSearch = byId("wellnessPickerSearch");
+    const pickerResults = byId("wellnessPickerResults");
+    const pickerButton = byId("chooseWellnessMember");
     const form = byId("wellnessForm");
     const screenshotInput = byId("runningScreenshot");
     const screenshotStatus = byId("runningScreenshotStatus");
@@ -219,6 +223,42 @@ async function initializeWellness(user) {
             member.uid
         )));
         memberSelect.value = user.uid;
+        updatePickerButton(user.uid);
+    }
+
+    function updatePickerButton(uid) {
+        const member = rosterByUid.get(uid);
+        pickerButton.textContent = member
+            ? `Search members · ${member.fullName || "Unnamed member"}${member.memberId ? ` (${member.memberId})` : ""}`
+            : "Search members";
+    }
+
+    function renderPickerResults() {
+        const term = pickerSearch.value.trim().toLowerCase();
+        const matches = roster.filter((member) => `${member.fullName || ""} ${member.memberId || ""}`.toLowerCase().includes(term));
+        byId("wellnessPickerStatus").textContent = matches.length > 50
+            ? `Showing 50 of ${matches.length}. Type a name or ID to narrow the list.`
+            : `${matches.length} ${matches.length === 1 ? "member" : "members"} found.`;
+        pickerResults.replaceChildren(...matches.slice(0, 50).map((member) => {
+            const row = document.createElement("li");
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "wellness-date-choice";
+            const name = document.createElement("strong");
+            name.textContent = member.fullName || "Unnamed member";
+            const id = document.createElement("span");
+            id.textContent = member.memberId || "";
+            button.append(name, id);
+            button.addEventListener("click", () => {
+                if (dirty && member.uid !== targetUid && !window.confirm("Discard unsaved changes to this entry?")) return;
+                memberPicker.close();
+                if (member.uid === targetUid) return;
+                dirty = false;
+                void loadEntry(member.uid, selectedDate, selectedSessionId || selectedDate);
+            });
+            row.append(button);
+            return row;
+        }));
     }
 
     function setSelectedFields(fields) {
@@ -264,7 +304,7 @@ async function initializeWellness(user) {
 
     function hasAddedFieldsToComplete() {
         const hasOpenTodaySession = session?.status === "open" && selectedDate === today && selectedFields(session).length > 0;
-        return canSubmit && targetUid === user.uid && Boolean(loadedEntry)
+        return !isAdmin && canSubmit && targetUid === user.uid && Boolean(loadedEntry)
             && hasOpenTodaySession && selectedFields(session).some((field) => {
                 if (field === "suryaNamaskar") return loadedEntry.suryaNamaskarCount == null;
                 if (field === "weight") return loadedEntry.weightKg == null;
@@ -291,7 +331,7 @@ async function initializeWellness(user) {
             byId("runningMinutes").disabled ||= loadedEntry.runningDurationMinutes != null;
             byId("runningDistance").disabled ||= loadedEntry.runningDistanceKm != null;
         }
-        saveButton.hidden = !editable;
+        saveButton.hidden = !editable || (Boolean(loadedEntry) && !dirty && !isCompletingAddedFields);
         saveButton.disabled = loading || saving || !editable;
         saveButton.textContent = isCompletingAddedFields ? "Submit added categories"
             : loadedEntry ? "Save changes" : "Submit entry";
@@ -319,6 +359,7 @@ async function initializeWellness(user) {
 
     async function loadEntry(uid = user.uid, date = today, sessionId = selectedSessionId || date) {
         loading = true;
+        dirty = false;
         targetUid = uid;
         targetMember = rosterByUid.get(uid) || (uid === user.uid ? user : { uid, fullName: "Member" });
         selectedDate = date;
@@ -329,6 +370,7 @@ async function initializeWellness(user) {
         });
         byId("wellnessDate").value = date;
         byId("wellnessMember").value = uid;
+        updatePickerButton(uid);
         byId("viewSavedScreenshot").hidden = true;
         loadedEntry = null;
         resetForm();
@@ -1026,7 +1068,7 @@ async function initializeWellness(user) {
         if (fields.has("suryaNamaskar") && count === null) return entryError("Enter your Surya Namaskar count.", "suryaCount");
         if (fields.has("weight") && weight === null) return entryError("Enter your weight.", "weightKg");
         if (fields.has("running") && minutes === null && distance === null) return entryError("Enter your running time or distance.", "runningMinutes");
-        const editable = canSubmit && targetUid === user.uid && ((!loadedEntry && session?.status === "open" && selectedDate === today)
+        const editable = (isAdmin && editAccessOpen) || canSubmit && targetUid === user.uid && ((!loadedEntry && session?.status === "open" && selectedDate === today)
             || hasAddedFieldsToComplete())
             || editAccessOpen;
         if (!editable) {
@@ -1125,7 +1167,14 @@ async function initializeWellness(user) {
     memberHistoryDialog.addEventListener("click", (event) => {
         if (event.target === memberHistoryDialog) memberHistoryDialog.close();
     });
-    memberSelect.addEventListener("change", () => void loadEntry(memberSelect.value, selectedDate, selectedSessionId || selectedDate));
+    pickerButton.addEventListener("click", () => {
+        pickerSearch.value = "";
+        renderPickerResults();
+        memberPicker.showModal();
+        pickerSearch.focus();
+    });
+    pickerSearch.addEventListener("input", renderPickerResults);
+    byId("closeWellnessMemberPicker").addEventListener("click", () => memberPicker.close());
     form.addEventListener("submit", onSubmitEntry);
     screenshotInput.addEventListener("change", () => {
         const file = screenshotInput.files?.[0];
@@ -1150,7 +1199,11 @@ async function initializeWellness(user) {
         screenshotStatus.textContent = "Screenshot selected. It will be compressed before saving.";
         dirty = true;
     });
-    form.addEventListener("input", () => { dirty = true; clearEntryError(); });
+    form.addEventListener("input", () => {
+        dirty = true;
+        clearEntryError();
+        if (!loading && !saving) saveButton.hidden = false;
+    });
     byId("viewSavedScreenshot").addEventListener("click", () => void showScreenshot(targetUid, selectedSessionId || selectedDate));
 
     if (canManage) {

@@ -89,10 +89,11 @@
                     <h2 id="wellnessFormTitle">Wellness entry</h2>
                     <p id="wellnessFormDescription">Enter your session details.</p>
                 </div>
-                <label id="wellnessMemberField" class="wellness-field" hidden>
-                    Member
-                    <select id="wellnessMember"></select>
-                </label>
+                <div id="wellnessMemberField" class="wellness-field wellness-member-picker" hidden>
+                    <span>Member</span>
+                    <select id="wellnessMember" hidden aria-label="Selected member"></select>
+                    <button id="chooseWellnessMember" class="wellness-secondary" type="button">Search members</button>
+                </div>
             </div>
             <p id="wellnessEntryNotice" class="wellness-entry-notice" role="status" hidden></p>
 
@@ -214,6 +215,15 @@
         <p id="wellnessMemberHistoryStatus" class="wellness-status" role="status"></p>
     </dialog>
 
+    <dialog id="wellnessMemberPicker" class="wellness-history-dialog" aria-labelledby="wellnessMemberPickerTitle">
+        <h2 id="wellnessMemberPickerTitle">Choose a member</h2>
+        <label class="wellness-field" for="wellnessPickerSearch">Search by name or member ID
+            <input id="wellnessPickerSearch" type="search" placeholder="Enter a name or ID" autocomplete="off">
+        </label>
+        <p id="wellnessPickerStatus" class="wellness-help" role="status"></p>
+        <ul id="wellnessPickerResults" class="wellness-picker-results"></ul>
+        <div class="wellness-actions"><button id="closeWellnessMemberPicker" class="wellness-secondary" type="button">Close</button></div>
+    </dialog>
     <script type="module" src="../js/wellness.js"></script>
 </body>
 </html>
