@@ -794,11 +794,12 @@ async function initializeWellness(user) {
     }
 
     let sessionMenu = null;
-    function attachSessionMenu(card, item) {
+    function attachSessionMenu(card, item, dateGroup = false) {
         const holdDuration = 1000;
         let timer = null;
         let origin = null;
         let lastTouch = 0;
+        let suppressClick = false;
         function cancelHold() {
             window.clearTimeout(timer);
             timer = null;
@@ -807,6 +808,7 @@ async function initializeWellness(user) {
         function openMenu() {
             cancelHold();
             if (!card.isConnected) return;
+            suppressClick = dateGroup;
             if (!sessionMenu) {
                 sessionMenu = document.createElement("dialog");
                 sessionMenu.className = "wellness-history-dialog wellness-session-menu";
@@ -814,7 +816,7 @@ async function initializeWellness(user) {
                 document.body.append(sessionMenu);
             }
             const heading = document.createElement("h2");
-            heading.textContent = "Session options";
+            heading.textContent = dateGroup ? "Date options" : "Session options";
             const description = document.createElement("p");
             description.textContent = dateLabel(item.date);
             const actions = document.createElement("div");
@@ -827,10 +829,11 @@ async function initializeWellness(user) {
             const remove = document.createElement("button");
             remove.type = "button";
             remove.className = "wellness-secondary wellness-end-session";
-            remove.textContent = "Delete session";
+            remove.textContent = dateGroup ? "Delete all sessions on this date" : "Delete session";
             remove.addEventListener("click", () => {
                 sessionMenu.close();
-                void deleteSession(item, remove);
+                if (dateGroup) void deleteDateSessions(item.date, remove);
+                else void deleteSession(item, remove);
             });
             actions.append(cancel, remove);
             sessionMenu.replaceChildren(heading, description, actions);
@@ -839,18 +842,26 @@ async function initializeWellness(user) {
         }
         card.tabIndex = 0;
         card.classList.add("wellness-session-has-menu");
-        card.setAttribute("aria-description", "Right-click, hold for one second, or press Shift+F10 for session options.");
+        card.setAttribute("aria-description", "Right-click, hold for one second, or press Shift+F10 for options.");
+        if (dateGroup) card.addEventListener("click", (event) => {
+            if (!suppressClick) return;
+            suppressClick = false;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }, true);
         card.addEventListener("pointerdown", (event) => {
             if (event.pointerType === "touch") return;
+            suppressClick = false;
             cancelHold();
-            if (event.button !== 0 || event.target.closest("button, a, input, select, summary, details")) return;
+            if (event.button !== 0 || (!dateGroup && event.target.closest("button, a, input, select, summary, details"))) return;
             origin = { x: event.clientX, y: event.clientY };
             timer = window.setTimeout(openMenu, holdDuration);
         });
         card.addEventListener("touchstart", (event) => {
+            suppressClick = false;
             cancelHold();
             lastTouch = Date.now();
-            if (event.touches.length !== 1 || event.target.closest("button, a, input, select, summary, details")) return;
+            if (event.touches.length !== 1 || (!dateGroup && event.target.closest("button, a, input, select, summary, details"))) return;
             origin = { x: event.touches[0].clientX, y: event.touches[0].clientY };
             timer = window.setTimeout(openMenu, holdDuration);
         }, { passive: true });
@@ -879,8 +890,31 @@ async function initializeWellness(user) {
         });
     }
 
-    async function deleteSession(item, button) {
-        if (!isAdmin || !window.confirm(`Delete this session for ${dateLabel(item.date)}? All its members’ entries and running screenshots will be permanently deleted.`)) return;
+    async function deleteDateSessions(date, button) {
+        if (!isAdmin || !window.confirm(`Permanently delete every wellness session, entry and screenshot for ${dateLabel(date)}?`)) return;
+        button.disabled = true;
+        try {
+            const [sessions, logs] = await Promise.all([
+                getSessionsForDate(date),
+                getDocs(query(collectionGroup(db, "days"), where("date", "==", date)))
+            ]);
+            const ids = new Set(sessions.map((item) => item.id));
+            for (const entry of logs.docs) {
+                const parts = entry.ref.path.split("/");
+                if (parts.length === 4 && parts[0] === "wellnessLogs" && parts[2] === "days") {
+                    ids.add(entry.data().sessionId || entry.data().date);
+                }
+            }
+            for (const id of ids) {
+                if (!await deleteSession({ id, date }, button, true)) return;
+            }
+        } catch (error) {
+            window.alert(`Could not delete sessions for this date. ${error.message || "Try again."}`);
+        } finally { button.disabled = false; }
+    }
+
+    async function deleteSession(item, button, confirmed = false) {
+        if (!isAdmin || (!confirmed && !window.confirm(`Delete this session for ${dateLabel(item.date)}? All its members’ entries and running screenshots will be permanently deleted.`))) return false;
         button.disabled = true;
         const originalText = button.textContent;
         let closed = false;
@@ -938,6 +972,7 @@ async function initializeWellness(user) {
             }
             sessionStatusMessage.textContent = "Session and its entries deleted.";
             byId("wellnessDateResultsStatus").textContent = "Session and its entries deleted.";
+            return true;
         } catch (error) {
             console.error("Could not delete session", error);
             const detail = error.code === "failed-precondition" ? "The session index is not ready. Try again after it finishes building." : error.message;
@@ -946,6 +981,7 @@ async function initializeWellness(user) {
             byId("wellnessDateResultsStatus").textContent = message;
             window.alert(message);
             if (closed || deleted) await loadTodaySession().catch(() => {});
+            return false;
         } finally {
             button.disabled = false;
             button.textContent = originalText;
@@ -1007,6 +1043,7 @@ async function initializeWellness(user) {
             button.className = "wellness-date-choice";
             button.textContent = dateLabel(date);
             button.addEventListener("click", () => void showDateEntries(date));
+            if (isAdmin) attachSessionMenu(button, { date }, true);
             return button;
         }));
     }

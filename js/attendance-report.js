@@ -71,7 +71,7 @@ function drawPages(rows, title, scope) {
         context.font = "bold 22px system-ui, sans-serif";
         context.fillText("S. no.", 78, 222);
         context.fillText("Name", 175, 222);
-        context.fillText("Days present", 610, 222);
+        context.fillText("Total days present", 610, 222);
         y = 238;
         pages.push(canvas);
     }
@@ -79,7 +79,7 @@ function drawPages(rows, title, scope) {
     rows.forEach((row, index) => {
         context.font = "22px system-ui, sans-serif";
         const names = wrapText(context, row.name, 415);
-        const days = wrapText(context, row.days.join(", "), 545);
+        const days = [String(row.days.length)];
         const height = Math.max(names.length, days.length) * 30 + 20;
         if (y + height > 1670) newPage();
         context.font = "22px system-ui, sans-serif";
@@ -144,7 +144,6 @@ export function initializeAttendanceReport(user, getPark, getScope) {
     const dialog = byId("attendance-report");
     const year = byId("attendance-report-year");
     const month = byId("attendance-report-month");
-    const preview = byId("attendance-report-preview");
     const download = byId("attendance-report-download");
     const status = byId("attendance-report-status");
     const body = byId("attendance-report-rows");
@@ -158,7 +157,7 @@ export function initializeAttendanceReport(user, getPark, getScope) {
         report = null;
         download.disabled = true;
         body.replaceChildren();
-        status.textContent = "Select a month and year, then show the preview.";
+        status.textContent = "Loading monthly attendance…";
     }
     async function showPreview() {
         invalidate();
@@ -170,14 +169,14 @@ export function initializeAttendanceReport(user, getPark, getScope) {
         }
         const park = getPark();
         const scope = getScope();
-        preview.disabled = year.disabled = month.disabled = true;
+        year.disabled = month.disabled = true;
         status.textContent = "Loading monthly attendance…";
         try {
             const rows = await loadMonth(selectedYear, selectedMonth, park, user.role);
             report = { rows, title: `${months[selectedMonth]} ${selectedYear}`, scope, year: selectedYear, month: selectedMonth };
             body.replaceChildren(...rows.map((row, index) => {
                 const tr = document.createElement("tr");
-                for (const value of [index + 1, row.name, row.days.join(", ")]) {
+                for (const value of [index + 1, row.name, row.days.length]) {
                     const cell = document.createElement("td");
                     cell.textContent = value;
                     tr.append(cell);
@@ -188,7 +187,7 @@ export function initializeAttendanceReport(user, getPark, getScope) {
             download.disabled = !rows.length;
         } catch (error) {
             status.textContent = `Could not load the report${error.code ? ` (${error.code})` : ""}. Try again.`;
-        } finally { preview.disabled = year.disabled = month.disabled = false; }
+        } finally { year.disabled = month.disabled = false; }
     }
     open.addEventListener("click", () => {
         year.value = String(currentYear);
@@ -197,9 +196,8 @@ export function initializeAttendanceReport(user, getPark, getScope) {
         dialog.showModal();
         void showPreview();
     });
-    year.addEventListener("change", invalidate);
-    month.addEventListener("change", invalidate);
-    preview.addEventListener("click", () => void showPreview());
+    year.addEventListener("change", () => void showPreview());
+    month.addEventListener("change", () => void showPreview());
     byId("attendance-report-close").addEventListener("click", () => dialog.close());
     download.addEventListener("click", async () => {
         if (!report) return;
