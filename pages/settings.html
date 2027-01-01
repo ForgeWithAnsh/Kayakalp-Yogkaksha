@@ -16,6 +16,8 @@
     <link rel="stylesheet" href="../css/settings.css">
     <link rel="stylesheet" href="../css/access.css">
     <script type="module" src="../js/page-access.js"></script>
+    <link rel="stylesheet" href="../css/language.css">
+    <script type="module" src="../js/language.js"></script>
 </head>
 
 <body data-access="approved">
@@ -54,6 +56,20 @@
         </header>
 
 
+
+        <section class="settings-section" id="languageSection">
+            <h2>Language</h2>
+            <p>You can change this later in Settings.</p>
+            <form class="settings-form" id="languageSettings">
+                <label for="languageSelect">Choose your language</label>
+                <select id="languageSelect">
+                    <option value="en">English</option>
+                    <option value="hi">Hindi</option>
+                </select>
+                <button class="settings-button" type="submit">Save language</button>
+            </form>
+            <p id="languageStatus" role="status"></p>
+        </section>
 
         <section class="settings-section" id="adminSettings" hidden>
             <h2>Locations</h2>

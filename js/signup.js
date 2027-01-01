@@ -1,3 +1,4 @@
+import { untranslatedOption } from "./language-locale.js";
 import { auth, saveUserData, signUp } from "./firebase.js";
 import { setSubmitBusy, setupPasswordVisibility } from "./account-form.js";
 import { getSessionDate } from "./date.js";
@@ -88,7 +89,7 @@ form.addEventListener("submit", async (event) => {
 });
 
 listLocations({ useRegistrationDefaults: true }).then((locations) => {
-    for (const location of locations) fields.park.add(new Option(location.name, location.id));
+    for (const location of locations) fields.park.add(untranslatedOption(location.name, location.id));
     if (!locations.length) status.textContent = "Registration is waiting for an available location.";
 }).catch(() => {
     status.textContent = "We couldn’t load locations. Check your connection and reload.";

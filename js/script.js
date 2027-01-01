@@ -1,3 +1,4 @@
+import { displayLocale } from "./language-locale.js";
 import { renderProfilePhoto } from "./profile-photo.js";
 import {
     canAccessDashboard,
@@ -20,7 +21,7 @@ import { roleHasPermission } from "./role-permissions.js";
 
 const byId = (id) => document.getElementById(id);
 const adminDashboard = byId("adminDashboard");
-const dayFormatter = new Intl.DateTimeFormat("en-IN", {
+const dayFormatter = new Intl.DateTimeFormat(displayLocale, {
     timeZone: SESSION_TIME_ZONE, weekday: "long", day: "numeric", month: "long"
 });
 const wellnessFieldLabels = { running: "Running", suryaNamaskar: "Surya Namaskar", weight: "Weight" };

@@ -1,0 +1,25 @@
+.language-dialog {
+    width: min(28rem, calc(100% - 2rem));
+    padding: 1.5rem;
+    border: 1px solid #cad8cc;
+    border-radius: 1.25rem;
+    background: #faf9f4;
+    color: #20372b;
+    box-shadow: 0 1rem 3rem #15291f33;
+}
+.language-dialog::backdrop { background: #14271db3; }
+.language-dialog h2 { margin: 0 0 1.25rem; font-size: 1.5rem; }
+.language-actions { display: flex; gap: .75rem; flex-wrap: wrap; }
+.language-actions button {
+    flex: 1;
+    min-height: 3rem;
+    border: 1px solid #28533d;
+    border-radius: .75rem;
+    background: #28533d;
+    color: white;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.language-actions button:focus-visible { outline: 3px solid #b37b25; outline-offset: 3px; }
+html[lang="hi"] body { font-family: "Noto Sans Devanagari", "Nirmala UI", Mangal, system-ui, sans-serif; }

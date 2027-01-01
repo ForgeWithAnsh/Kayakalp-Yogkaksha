@@ -1,3 +1,4 @@
+import { displayLocale } from "./language-locale.js";
 import {
     addDoc, collection, collectionGroup, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
@@ -12,7 +13,7 @@ import { listLocations } from "./locations.js";
 const byId = (id) => document.getElementById(id);
 const fieldNames = { running: "Running", suryaNamaskar: "Surya Namaskar", weight: "Weight" };
 const maxScreenshotLength = 280000;
-const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const dateFormat = new Intl.DateTimeFormat(displayLocale, { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const sessionDate = getSessionDate();
 
 function entryRef(uid, sessionId) { return doc(db, "wellnessLogs", uid, "days", sessionId); }

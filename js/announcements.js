@@ -1,3 +1,4 @@
+import { displayLocale } from "./language-locale.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { db } from "./firebase.js";
 import {
@@ -109,7 +110,7 @@ function initializeAnnouncements(user) {
         }
     }
     const openPinEditor = canPublish ? createPinEditor() : null;
-    const dateFormat = new Intl.DateTimeFormat("en-IN", {
+    const dateFormat = new Intl.DateTimeFormat(displayLocale, {
         dateStyle: "medium", timeStyle: "short", timeZone: SESSION_TIME_ZONE
     });
     const cards = new Map();

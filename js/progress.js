@@ -1,3 +1,4 @@
+import { displayLocale } from "./language-locale.js";
 import { getPersonalAttendance } from "./app-data.js";
 import { attendanceLabels, describeAttendance, getAttendanceStatus } from "./attendance-model.js";
 import { getSessionDate } from "./date.js";
@@ -6,7 +7,7 @@ import { calculateProgress } from "./statistics.js";
 import { getAttendanceVisibility, watchAttendanceVisibility } from "./attendance-visibility.js";
 
 const historyPageSize = 8;
-const displayDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const displayDate = new Intl.DateTimeFormat(displayLocale, { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const byId = (id) => document.getElementById(id);
 const formatDays = (days) => days + (days === 1 ? " day" : " days");
 

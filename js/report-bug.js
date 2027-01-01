@@ -1,3 +1,4 @@
+import { displayLocale } from "./language-locale.js";
 import {
     collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
@@ -17,7 +18,7 @@ const screenshotStatus = byId("screenshotStatus");
 const removeScreenshot = byId("removeScreenshot");
 const feedback = byId("reportFormStatus");
 const submit = byId("submitButton");
-const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const dateFormat = new Intl.DateTimeFormat(displayLocale, { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 let previewUrl = "";
 
 function clearScreenshot() {

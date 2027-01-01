@@ -2,6 +2,13 @@ rules_version = '2';
 
 service cloud.firestore {
     match /databases/{database}/documents {
+        match /languagePreferences/{uid} {
+            allow read, delete: if isOwner(uid);
+            allow create, update: if isOwner(uid)
+                && request.resource.data.keys().hasOnly(['language'])
+                && request.resource.data.language in ['en', 'hi'];
+        }
+
         function signedIn() {
             return request.auth != null;
         }

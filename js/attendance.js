@@ -1,3 +1,5 @@
+import { untranslatedOption } from "./language-locale.js";
+import { displayLocale } from "./language-locale.js";
 import { loadAttendanceDay, saveAttendanceDay } from "./attendance-data.js";
 import {
     attendanceLabels,
@@ -66,7 +68,7 @@ function makeRows({ members, records }, selectedDate, canEditPark, canBackfill) 
 
 function renderSummary(rows) {
     const day = new Date(selectedSummaryDate() + "T12:00:00+05:30");
-    byId("attendance-summary-date").textContent = new Intl.DateTimeFormat("en-IN", {
+    byId("attendance-summary-date").textContent = new Intl.DateTimeFormat(displayLocale, {
         day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata"
     }).format(day) + " · IST";
     const counts = { present: 0, absent: 0, unmarked: 0 };
@@ -254,7 +256,7 @@ function openAttendance(user) {
         // Location menus follow the saved settings order. If settings could
         // not be loaded, don't invent a different order from attendance data.
         const options = configuredLocations ?? [];
-        locationSelect.replaceChildren(new Option("All Locations", ""), ...options.map((park) => new Option(park.name, park.id)));
+        locationSelect.replaceChildren(new Option("All Locations", ""), ...options.map((park) => untranslatedOption(park.name, park.id)));
         options.forEach((park) => locationNames.set(park.id, park.name));
         locationSelect.value = selected;
     }

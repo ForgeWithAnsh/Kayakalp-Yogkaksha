@@ -4,6 +4,7 @@ export function setupPasswordVisibility(button, ...fields) {
     button.addEventListener("click", () => {
         const show = button.getAttribute("aria-pressed") === "false";
         button.setAttribute("aria-pressed", String(show));
+        button.setAttribute("aria-label", show ? "Hide password" : "Show password");
         for (const field of fields) field.type = show ? "text" : "password";
     });
 }

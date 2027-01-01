@@ -1,3 +1,4 @@
+import { untranslatedOption } from "./language-locale.js";
 import { prepareProfilePhoto, renderProfilePhoto } from "./profile-photo.js";
 import { updatePersonalProfile } from "./app-data.js";
 import { getSessionDate } from "./date.js";
@@ -25,12 +26,12 @@ async function initializeForm(profile) {
         return [];
     });
     for (const location of locations) {
-        const option = new Option(`${location.name}${location.active ? "" : " (inactive)"}`, location.id);
+        const option = untranslatedOption(`${location.name}${location.active ? "" : " (inactive)"}`, location.id);
         option.disabled = !location.active && location.id !== profile.park;
         locationInput.add(option);
     }
     if (profile.park && !locations.some((location) => location.id === profile.park)) {
-        locationInput.add(new Option(profile.park, profile.park));
+        locationInput.add(untranslatedOption(profile.park, profile.park));
     }
     locationInput.value = profile.park ?? "";
     const isHost = profile.role === "host" && !profile.isDeveloper;

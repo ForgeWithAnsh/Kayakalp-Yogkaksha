@@ -1,3 +1,5 @@
+import { untranslatedOption } from "./language-locale.js";
+import { displayLocale } from "./language-locale.js";
 import { canEditUser } from "./auth.js";
 import { getSessionDate, SESSION_TIME_ZONE } from "./date.js";
 import { getUsersByApprovalStatus, updateMemberRole } from "./firebase.js";
@@ -13,7 +15,7 @@ const roleNames = {
     member: "Member"
 };
 
-const dateFormat = new Intl.DateTimeFormat("en-IN", {
+const dateFormat = new Intl.DateTimeFormat(displayLocale, {
     dateStyle: "medium",
     timeZone: SESSION_TIME_ZONE
 });
@@ -165,7 +167,7 @@ function initializeMembers(user) {
             // settings page. Don't silently replace that order with a local sort.
             const locations = await listLocations();
             locationNames = new Map(locations.map((item) => [item.id, item.name]));
-            location.append(...locations.map((item) => new Option(item.name, item.id)));
+            location.append(...locations.map((item) => untranslatedOption(item.name, item.id)));
             loaded = true;
             renderMembers();
         } catch (error) {
