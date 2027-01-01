@@ -159,6 +159,7 @@ async function initializeWellness(user) {
     historyToggle.hidden = !canManage;
     personalHistoryContent.hidden = canManage;
     manageSessionButton.hidden = !isAdmin;
+    byId("addPastWellness").hidden = !isAdmin;
     byId("wellnessDate").value = today;
 
     async function getSession(date = today) {
@@ -225,6 +226,103 @@ async function initializeWellness(user) {
         memberSelect.value = user.uid;
         updatePickerButton(user.uid);
     }
+
+    const pastDialog = byId("pastWellnessDialog");
+    const pastDate = byId("pastWellnessDate");
+    const pastSession = byId("pastWellnessSession");
+    const pastStatus = byId("pastWellnessStatus");
+    const pastMemberSearch = byId("pastWellnessMember");
+    const pastMemberStatus = byId("pastWellnessMemberStatus");
+    const pastMemberList = byId("pastWellnessMembers");
+    let pastMember = null;
+    function renderPastMembers() {
+        pastMember = null;
+        const term = pastMemberSearch.value.trim().toLowerCase();
+        const matches = term ? roster.filter((member) =>
+            `${member.fullName || ""} ${member.memberId || ""}`.toLowerCase().includes(term)) : [];
+        pastMemberStatus.textContent = !term ? "Search, then select the correct member."
+            : matches.length > 50 ? `Showing 50 of ${matches.length}. Refine your search.`
+                : `${matches.length} matching member${matches.length === 1 ? "" : "s"}.`;
+        pastMemberList.replaceChildren(...matches.slice(0, 50).map((member) => {
+            const row = document.createElement("li");
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "wellness-date-choice";
+            button.textContent = `${member.fullName || "Unnamed member"} · ${member.memberId || "No ID"} · ${locationDisplayName(member.park)}`;
+            button.addEventListener("click", () => {
+                pastMember = member;
+                pastMemberSearch.value = `${member.fullName || "Unnamed member"} · ${member.memberId || "No ID"}`;
+                pastMemberStatus.textContent = `Selected ${pastMemberSearch.value}.`;
+                pastMemberList.replaceChildren();
+            });
+            row.append(button);
+            return row;
+        }));
+    }
+    pastMemberSearch.addEventListener("input", renderPastMembers);
+    let pastRequest = 0;
+    async function refreshPastSessions() {
+        const ticket = ++pastRequest;
+        const submit = byId("pastWellnessForm").querySelector('[type="submit"]');
+        submit.disabled = true;
+        pastSession.replaceChildren(new Option("Create a new past session", "new"));
+        byId("pastWellnessFields").hidden = false;
+        if (!pastDate.value || pastDate.value > today) return;
+        pastStatus.textContent = "Loading sessions…";
+        try {
+            const sessions = await getSessionsForDate(pastDate.value);
+            if (ticket !== pastRequest) return;
+            sessions.forEach((item, index) => pastSession.add(new Option(
+                `Session ${index + 1} · ${selectedFields(item).map((field) => fieldNames[field]).join(", ")}`, item.id
+            )));
+            if (sessions.length) pastSession.value = sessions[0].id;
+            byId("pastWellnessFields").hidden = pastSession.value !== "new";
+            pastStatus.textContent = "";
+            submit.disabled = false;
+        } catch (error) {
+            if (ticket === pastRequest) pastStatus.textContent = "Could not load sessions. Change the date to retry.";
+        }
+    }
+    byId("addPastWellness").addEventListener("click", () => {
+        byId("pastWellnessForm").reset();
+        renderPastMembers();
+        pastDate.max = today;
+        pastDate.value = today;
+        pastStatus.textContent = "";
+        pastDialog.showModal();
+        void refreshPastSessions();
+    });
+    pastDate.addEventListener("change", () => void refreshPastSessions());
+    pastSession.addEventListener("change", () => { byId("pastWellnessFields").hidden = pastSession.value !== "new"; });
+    byId("cancelPastWellness").addEventListener("click", () => pastDialog.close());
+    byId("pastWellnessForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const member = pastMember;
+        if (!member) { pastStatus.textContent = "Search and select a member from the results first."; return; }
+        const date = pastDate.value;
+        if (!date || date > today) return;
+        let sessionId = pastSession.value;
+        if (!sessionId) return;
+        const submit = event.currentTarget.querySelector('[type="submit"]');
+        if (dirty && !window.confirm("Discard unsaved changes to the current entry?")) return;
+        submit.disabled = true;
+        try {
+            if (sessionId === "new") {
+                const fields = [...byId("pastWellnessFields").querySelectorAll("input:checked")].map((input) => input.value);
+                if (!fields.length) { pastStatus.textContent = "Choose at least one field."; return; }
+                const created = await addDoc(collection(db, "wellnessSessions"), {
+                    date, fields, status: "closed", adminEditOpen: false, createdBy: user.uid,
+                    createdAt: serverTimestamp(), updatedBy: user.uid, updatedAt: serverTimestamp()
+                });
+                sessionId = created.id;
+            }
+            await loadEntry(member.uid, date, sessionId);
+            pastDialog.close();
+            editor.scrollIntoView({ behavior: "smooth", block: "start" });
+        } catch (error) {
+            pastStatus.textContent = error.message || "Could not open the entry.";
+        } finally { submit.disabled = false; }
+    });
 
     function updatePickerButton(uid) {
         const member = rosterByUid.get(uid);

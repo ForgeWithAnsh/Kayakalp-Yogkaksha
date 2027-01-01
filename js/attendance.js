@@ -48,13 +48,13 @@ function joinedOn(timestamp) {
     return Number.isFinite(value.getTime()) ? getSessionDate(value) : null;
 }
 
-function makeRows({ members, records }, selectedDate, canEditPark) {
+function makeRows({ members, records }, selectedDate, canEditPark, canBackfill) {
     const recordByMember = new Map(records.map((record) => [record.uid, record]));
     const rows = [];
     for (const member of members) {
         const record = recordByMember.get(member.uid);
         const firstDay = joinedOn(member.joinedAt);
-        if (record || !firstDay || firstDay <= selectedDate) {
+        if (canBackfill || record || !firstDay || firstDay <= selectedDate) {
             rows.push({ member, record, editable: canEditPark(member.park || record?.park)
                 && (!record?.park || canEditPark(record.park)) });
         }
@@ -281,7 +281,7 @@ function openAttendance(user) {
             const canEditPark = (park, savedOnly = false) => administrator
                 || (!savedOnly && Boolean(user.park) && park === user.park
                     && (user.role === "host" || selectedDate === getSessionDate()));
-            rows = makeRows(data, selectedDate, canEditPark);
+            rows = makeRows(data, selectedDate, canEditPark, administrator);
             configuredLocations = locations;
             updateLocations(data);
             renderSummary(scopedRows());

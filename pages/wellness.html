@@ -30,7 +30,30 @@
                 <p>Today’s wellness sessions and your submitted information.</p>
             </div>
             <button id="manageWellnessSession" class="wellness-primary" type="button" hidden>Start a session</button>
+            <button id="addPastWellness" class="wellness-secondary" type="button" hidden>Add past entry</button>
         </header>
+
+        <dialog id="pastWellnessDialog" class="wellness-session-dialog" aria-labelledby="pastWellnessTitle">
+            <form id="pastWellnessForm">
+                <h2 id="pastWellnessTitle">Add past wellness entry</h2>
+                <label class="wellness-field">Search member name or ID <input id="pastWellnessMember" required placeholder="Name or member ID" autocomplete="off"></label>
+                <p id="pastWellnessMemberStatus" class="wellness-status" role="status"></p>
+                <ul id="pastWellnessMembers" class="wellness-history" style="max-height: 14rem; overflow-y: auto;"></ul>
+                <label class="wellness-field">Session date <input id="pastWellnessDate" type="date" required></label>
+                <label class="wellness-field">Session <select id="pastWellnessSession" required></select></label>
+                <fieldset class="wellness-session-options" id="pastWellnessFields">
+                    <legend>Fields for a new session</legend>
+                    <label><input type="checkbox" value="running"> Running</label>
+                    <label><input type="checkbox" value="suryaNamaskar"> Surya Namaskar</label>
+                    <label><input type="checkbox" value="weight"> Weight</label>
+                </fieldset>
+                <p id="pastWellnessStatus" class="wellness-status" role="status"></p>
+                <div class="wellness-actions">
+                    <button id="cancelPastWellness" class="wellness-secondary" type="button">Cancel</button>
+                    <button class="wellness-primary" type="submit">Continue</button>
+                </div>
+            </form>
+        </dialog>
 
         <section id="wellnessSessionStatus" class="wellness-panel wellness-session-status" aria-labelledby="sessionTitle" hidden>
             <div class="wellness-session-heading" aria-live="polite">
