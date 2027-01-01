@@ -29,6 +29,8 @@
 .wellness-primary, .wellness-secondary { min-height: 44px; padding: 9px 14px; border: 1px solid var(--yoga-control-line); border-radius: 11px; background: var(--yoga-surface); color: var(--yoga-green-dark); font: 650 .92rem var(--yoga-sans); }
 .wellness-primary { border-color: var(--yoga-green); background: var(--yoga-green); color: #fff; }
 .wellness-primary:disabled, .wellness-secondary:disabled { opacity: .55; cursor: default; }
+.wellness-secondary.wellness-end-session { color: #a51d2d; border-color: #c76470; background: #fff0f1; }
+.wellness-secondary.wellness-end-session:hover { color: #fff; border-color: #a51d2d; background: #a51d2d; }
 .wellness-status:empty { display: none; }
 .wellness-history { display: grid; gap: 10px; list-style: none; }
 .wellness-history-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px; border: 1px solid var(--yoga-line); border-radius: 13px; background: var(--yoga-paper); }

@@ -191,16 +191,17 @@
             <fieldset id="homeWellnessRunningField" class="home-wellness-running" hidden>
                 <legend>Running</legend>
                 <label class="home-wellness-field">Time in minutes
-                    <input id="homeWellnessMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="e.g. 30">
+                    <input id="homeWellnessMinutes" type="number" min="0" max="1440" step="1" inputmode="numeric" placeholder="e.g. 30">
                 </label>
                 <label class="home-wellness-field">Distance in km
-                    <input id="homeWellnessDistance" type="number" min="0.1" max="500" step="0.1" inputmode="decimal" placeholder="e.g. 5">
+                    <input id="homeWellnessDistance" type="number" min="0" max="500" step="0.1" inputmode="decimal" placeholder="e.g. 5">
                 </label>
                 <label class="home-wellness-field">Running app screenshot (optional)
                     <input id="homeWellnessScreenshot" type="file" accept="image/jpeg,image/png,image/webp">
                 </label>
             </fieldset>
             <p id="homeWellnessStatus" class="home-wellness-status" role="status"></p>
+            <img id="homeWellnessSavedScreenshot" class="home-wellness-saved-screenshot" alt="Your submitted running screenshot" hidden>
             <div class="home-wellness-dialog-actions">
                 <button id="closeHomeWellnessDialog" type="button">Close</button>
                 <button id="submitHomeWellness" type="submit">Submit entry</button>

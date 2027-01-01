@@ -148,7 +148,7 @@ async function initializeWellness(user) {
     historyPanel.hidden = false;
     staffPanel.hidden = !canManage;
     memberField.hidden = !canManage;
-    liveFilters.hidden = !canManage;
+    liveFilters.hidden = true;
     // Staff can use the separate date/member search. For everyone else, keep
     // their own previous entries visible as a date-ordered history without an
     // extra expand/collapse step.
@@ -565,6 +565,7 @@ async function initializeWellness(user) {
     }
 
     function renderTodaySessions() {
+        liveFilters.hidden = !canManage || todaySessions.length === 0;
         cacheSessionLabels(todaySessions);
         const panel = byId("wellnessSessionStatus");
         panel.hidden = false;
@@ -616,7 +617,7 @@ async function initializeWellness(user) {
                 actions.append(editCategories);
                 const close = document.createElement("button");
                 close.type = "button";
-                close.className = "wellness-secondary";
+                close.className = "wellness-secondary wellness-end-session";
                 close.textContent = "End session";
                 close.addEventListener("click", () => void closeSession(item));
                 actions.append(close);
@@ -659,7 +660,7 @@ async function initializeWellness(user) {
     async function saveSessionCategories(item, fields) {
         const removed = selectedFields(item).filter((field) => !fields.includes(field));
         const updates = [];
-        for (const member of roster) {
+        for (const member of removed.length ? roster : []) {
             const snapshot = await getDoc(entryRef(member.uid, item.id));
             if (!snapshot.exists()) continue;
             const entry = snapshot.data();

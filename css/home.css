@@ -514,6 +514,7 @@ body.drawer-open {
 .home-wellness-running { display: grid; gap: 12px; margin: 0; padding: 12px; border: 1px solid var(--yoga-line); border-radius: 12px; }
 .home-wellness-running legend { padding: 0 5px; font-weight: 700; }
 .home-wellness-dialog [hidden] { display: none !important; }
+.home-wellness-saved-screenshot { display: block; max-width: 100%; max-height: 240px; object-fit: contain; border-radius: 10px; }
 .home-wellness-status { min-height: 1.4em; }
 .home-wellness-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .home-wellness-dialog-actions button {

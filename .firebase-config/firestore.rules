@@ -309,13 +309,13 @@ service cloud.firestore {
                 && date <= sessionDate()
                 && exists(wellnessSessionPath(sessionId))
                 && get(wellnessSessionPath(sessionId)).data.date == date
-                && sessionHasField(sessionId, 'suryaNamaskar') == (count != null)
-                && sessionHasField(sessionId, 'weight') == (weight != null)
-                && sessionHasField(sessionId, 'running') == (minutes != null || distance != null)
+                && (count == null || sessionHasField(sessionId, 'suryaNamaskar'))
+                && (weight == null || sessionHasField(sessionId, 'weight'))
+                && ((minutes == null && distance == null) || sessionHasField(sessionId, 'running'))
                 && (count == null || (count is int && count >= 0 && count <= 1000))
                 && (weight == null || ((weight is int || weight is float) && weight >= 20 && weight <= 300))
-                && (minutes == null || (minutes is int && minutes >= 1 && minutes <= 1440))
-                && (distance == null || ((distance is int || distance is float) && distance > 0 && distance <= 500))
+                && (minutes == null || (minutes is int && minutes >= 0 && minutes <= 1440))
+                && (distance == null || ((distance is int || distance is float) && distance >= 0 && distance <= 500))
                 && (count != null || weight != null || minutes != null || distance != null)
                 && data.runningScreenshotAvailable is bool
                 && data.runningScreenshotAvailable == existsAfter(wellnessEvidencePath(uid, sessionId))
@@ -330,6 +330,9 @@ service cloud.firestore {
             allow delete: if hasRole(['admin']) && resource.data.uid == uid;
             allow create: if canWriteWellness(uid, request.resource.data.date, sessionId)
                 && validWellnessEntry(uid, request.resource.data.date, sessionId, request.resource.data)
+                && sessionHasField(sessionId, 'suryaNamaskar') == (request.resource.data.suryaNamaskarCount != null)
+                && sessionHasField(sessionId, 'weight') == (request.resource.data.weightKg != null)
+                && sessionHasField(sessionId, 'running') == (request.resource.data.runningDurationMinutes != null || request.resource.data.runningDistanceKm != null)
                 && request.resource.data.createdBy == request.auth.uid
                 && request.resource.data.createdAt == request.time;
             allow update: if canWriteWellness(uid, request.resource.data.date, sessionId)

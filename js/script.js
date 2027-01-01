@@ -45,6 +45,11 @@ async function watchHomeWellnessSession(user) {
     if (!canSubmit) return () => {};
 
     function resetHomeForm() {
+        byId("homeWellnessDialogTitle").textContent = "Today’s wellness check-in";
+        byId("homeWellnessScreenshot").disabled = false;
+        const preview = byId("homeWellnessSavedScreenshot");
+        preview.hidden = true;
+        preview.removeAttribute("src");
         for (const id of inputIds) {
             byId(id).value = "";
             byId(id).readOnly = false;
@@ -78,7 +83,7 @@ async function watchHomeWellnessSession(user) {
         submit.disabled = true;
         try {
             const existing = await getDoc(doc(db, "wellnessLogs", user.uid, "days", selected.id));
-            if (choice.value !== selected.id) return;
+            if (selected?.id !== id || choice.value !== id) return;
             if (existing.exists()) {
                 submittedEntries.set(selected.id, existing.data());
                 const entry = existing.data();
@@ -90,8 +95,18 @@ async function watchHomeWellnessSession(user) {
                     }
                 }
                 if (isSessionComplete(selected)) {
+                    byId("homeWellnessDialogTitle").textContent = "Your submitted entry";
+                    byId("homeWellnessScreenshot").disabled = true;
                     status.textContent = "You have already submitted this session.";
                     submit.hidden = true;
+                    if (entry.runningScreenshotAvailable) {
+                        const evidence = await getDoc(doc(db, "wellnessLogs", user.uid, "days", id, "evidence", "running"));
+                        if (selected?.id === id && choice.value === id && evidence.data()?.screenshotDataUrl) {
+                            const preview = byId("homeWellnessSavedScreenshot");
+                            preview.src = evidence.data().screenshotDataUrl;
+                            preview.hidden = false;
+                        }
+                    }
                 } else status.textContent = "Complete the new categories added to this session.";
             } else {
                 submittedEntries.delete(selected.id);
@@ -100,7 +115,7 @@ async function watchHomeWellnessSession(user) {
         } catch (error) {
             status.textContent = `Could not check your entry${error.code ? ` (${error.code})` : ""}. Try again.`;
         } finally {
-            if (choice.value === selected.id) submit.disabled = false;
+            if (selected?.id === id && choice.value === id) submit.disabled = false;
             updateCard();
         }
     }
@@ -114,8 +129,8 @@ async function watchHomeWellnessSession(user) {
         card.querySelector(".home-wellness-session-action").firstChild.textContent = remaining.length
             ? remaining.length > 1 ? "Choose a session "
                 : submittedEntries.has(remaining[0].id) ? "Complete added categories " : "Add your entry "
-            : "Submitted ";
-        card.disabled = sessions.length > 0 && remaining.length === 0;
+            : "View submission ";
+        card.disabled = sessions.length === 0;
         card.hidden = sessions.length === 0;
         if (dialog.open && !sessions.some((session) => session.id === selected?.id)) {
             selected = null;
@@ -123,35 +138,30 @@ async function watchHomeWellnessSession(user) {
             status.textContent = "This session has ended or is no longer available.";
         } else if (dialog.open && sessions.length) {
             const previous = choice.value;
-            choice.replaceChildren(...remaining.map((session, index) => new Option(
-                remaining.length > 1 ? `Session ${index + 1} · ${session.fields.map((field) => wellnessFieldLabels[field]).join(", ")}`
+            choice.replaceChildren(...sessions.map((session, index) => new Option(
+                sessions.length > 1 ? `Session ${index + 1} · ${session.fields.map((field) => wellnessFieldLabels[field]).join(", ")}`
                     : session.fields.map((field) => wellnessFieldLabels[field]).join(", "),
                 session.id
             )));
-            choiceLabel.hidden = remaining.length <= 1;
-            if (remaining.length) {
-                choice.value = remaining.some((session) => session.id === previous) ? previous : remaining[0].id;
+            choiceLabel.hidden = sessions.length <= 1;
+            if (sessions.length) {
+                choice.value = sessions.some((session) => session.id === previous) ? previous : sessions[0].id;
                 const current = sessions.find((session) => session.id === choice.value);
                 if (selected?.id !== choice.value
                     || selected?.fields.join("|") !== current?.fields.join("|")) void selectHomeSession(choice.value);
-            } else {
-                selected = null;
-                submit.hidden = true;
-                status.textContent = "You have submitted every open session.";
             }
         }
     }
 
     function openDialog() {
-        const remaining = sessions.filter((session) => !isSessionComplete(session));
-        if (!remaining.length) return;
-        choice.replaceChildren(...remaining.map((session, index) => new Option(
-            remaining.length > 1 ? `Session ${index + 1} · ${session.fields.map((field) => wellnessFieldLabels[field]).join(", ")}`
+        if (!sessions.length) return;
+        choice.replaceChildren(...sessions.map((session, index) => new Option(
+            sessions.length > 1 ? `Session ${index + 1} · ${session.fields.map((field) => wellnessFieldLabels[field]).join(", ")}`
                 : session.fields.map((field) => wellnessFieldLabels[field]).join(", "),
             session.id
         )));
-        choiceLabel.hidden = remaining.length <= 1;
-        choice.value = remaining[0].id;
+        choiceLabel.hidden = sessions.length <= 1;
+        choice.value = (sessions.find((session) => !isSessionComplete(session)) || sessions[0]).id;
         resetHomeForm();
         dialog.showModal();
         void selectHomeSession(choice.value);
@@ -160,7 +170,7 @@ async function watchHomeWellnessSession(user) {
     async function submitHomeEntry(event) {
         event.preventDefault();
         const targetSession = selected;
-        if (!targetSession || submit.disabled) return;
+        if (!targetSession || submit.disabled || isSessionComplete(targetSession)) return;
         const fields = new Set(targetSession.fields);
         const prior = submittedEntries.get(targetSession.id) || null;
         const count = fields.has("suryaNamaskar")
