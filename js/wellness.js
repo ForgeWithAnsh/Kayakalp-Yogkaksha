@@ -664,9 +664,9 @@ async function initializeWellness(user) {
                 close.addEventListener("click", () => void closeSession(item));
                 actions.append(close);
             }
-            if (isAdmin) actions.append(createDeleteSessionButton(item));
             card.append(details, actions);
             if (canManage) renderSessionEntries(today, item, card, todaySessions);
+            if (isAdmin) attachSessionMenu(card, item);
             return card;
         }));
         if (isAdmin) manageSessionButton.textContent = todaySessions.length ? "Start another session" : "Start a session";
@@ -793,13 +793,90 @@ async function initializeWellness(user) {
         }
     }
 
-    function createDeleteSessionButton(item) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "wellness-secondary wellness-end-session";
-        button.textContent = "Delete session";
-        button.addEventListener("click", () => void deleteSession(item, button));
-        return button;
+    let sessionMenu = null;
+    function attachSessionMenu(card, item) {
+        const holdDuration = 1000;
+        let timer = null;
+        let origin = null;
+        let lastTouch = 0;
+        function cancelHold() {
+            window.clearTimeout(timer);
+            timer = null;
+            origin = null;
+        }
+        function openMenu() {
+            cancelHold();
+            if (!card.isConnected) return;
+            if (!sessionMenu) {
+                sessionMenu = document.createElement("dialog");
+                sessionMenu.className = "wellness-history-dialog wellness-session-menu";
+                sessionMenu.setAttribute("aria-label", "Session options");
+                document.body.append(sessionMenu);
+            }
+            const heading = document.createElement("h2");
+            heading.textContent = "Session options";
+            const description = document.createElement("p");
+            description.textContent = dateLabel(item.date);
+            const actions = document.createElement("div");
+            actions.className = "wellness-actions";
+            const cancel = document.createElement("button");
+            cancel.type = "button";
+            cancel.className = "wellness-secondary";
+            cancel.textContent = "Cancel";
+            cancel.addEventListener("click", () => sessionMenu.close());
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "wellness-secondary wellness-end-session";
+            remove.textContent = "Delete session";
+            remove.addEventListener("click", () => {
+                sessionMenu.close();
+                void deleteSession(item, remove);
+            });
+            actions.append(cancel, remove);
+            sessionMenu.replaceChildren(heading, description, actions);
+            if (!sessionMenu.open) sessionMenu.showModal();
+            cancel.focus();
+        }
+        card.tabIndex = 0;
+        card.classList.add("wellness-session-has-menu");
+        card.setAttribute("aria-description", "Right-click, hold for one second, or press Shift+F10 for session options.");
+        card.addEventListener("pointerdown", (event) => {
+            if (event.pointerType === "touch") return;
+            cancelHold();
+            if (event.button !== 0 || event.target.closest("button, a, input, select, summary, details")) return;
+            origin = { x: event.clientX, y: event.clientY };
+            timer = window.setTimeout(openMenu, holdDuration);
+        });
+        card.addEventListener("touchstart", (event) => {
+            cancelHold();
+            lastTouch = Date.now();
+            if (event.touches.length !== 1 || event.target.closest("button, a, input, select, summary, details")) return;
+            origin = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+            timer = window.setTimeout(openMenu, holdDuration);
+        }, { passive: true });
+        card.addEventListener("touchmove", (event) => {
+            const touch = event.touches[0];
+            if (origin && touch && Math.hypot(touch.clientX - origin.x, touch.clientY - origin.y) > 12) cancelHold();
+        }, { passive: true });
+        for (const event of ["touchend", "touchcancel"]) card.addEventListener(event, cancelHold);
+        card.addEventListener("pointermove", (event) => {
+            if (event.pointerType === "touch") return;
+            if (origin && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 12) cancelHold();
+        });
+        for (const event of ["pointerup", "pointercancel", "pointerleave"]) {
+            card.addEventListener(event, (pointer) => { if (pointer.pointerType !== "touch") cancelHold(); });
+        }
+        card.addEventListener("contextmenu", (event) => {
+            event.preventDefault();
+            if (Date.now() - lastTouch < 1800) return;
+            openMenu();
+        });
+        card.addEventListener("keydown", (event) => {
+            if (event.target === card && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
+                event.preventDefault();
+                openMenu();
+            }
+        });
     }
 
     async function deleteSession(item, button) {
@@ -992,8 +1069,8 @@ async function initializeWellness(user) {
             list.className = "wellness-history";
             list.replaceChildren(...matching.map(({ member, entry }) => createHistoryRow(entry, true, member)));
             card.append(title, fields, submitted);
-            if (isAdmin) card.append(createDeleteSessionButton(item));
             card.append(list);
+            if (isAdmin) attachSessionMenu(card, item);
             return card;
         }));
     }

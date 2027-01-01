@@ -12,7 +12,7 @@ function documents(snapshot) {
     return snapshot.docs.map((document) => ({ ...document.data(), uid: document.id }));
 }
 
-async function loadMembers({ park, role }) {
+export async function loadMembers({ park, role }) {
     const collectionName = role === "admin" || role === "host" ? "users" : "attendanceRoster";
     const filters = [where("approvalStatus", "==", "approved")];
     if (collectionName === "users") filters.push(where("email", "!=", developerEmail));
@@ -29,6 +29,12 @@ async function loadMembers({ park, role }) {
         ));
         return documents(roster);
     }
+}
+
+export async function loadAttendanceRecords({ date, park }) {
+    const filters = park ? [where("park", "==", park)] : [];
+    const snapshot = await getDocsFromServer(query(collection(doc(db, "sessions", date), "attendance"), ...filters));
+    return documents(snapshot);
 }
 
 export async function loadAttendanceDay({ date, park, role }) {

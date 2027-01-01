@@ -325,3 +325,24 @@
         margin-right: 0;
     }
 }
+.attendance-report {
+    width: min(94vw, 760px);
+    max-height: 90vh;
+    overflow: auto;
+    margin: auto;
+    padding: clamp(18px, 4vw, 28px);
+    border: 1px solid var(--yoga-line, #cedbce);
+    border-radius: 18px;
+    background: #fffdf8;
+    color: #20392a;
+    font-family: system-ui, sans-serif;
+}
+.attendance-report::backdrop { background: rgb(17 35 25 / 48%); }
+.attendance-report-filters, .attendance-report-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 16px 0; }
+.attendance-report-filters .attendance-field { flex: 1; min-width: 110px; }
+.attendance-report-actions { justify-content: flex-end; margin-bottom: 0; }
+.attendance-report-table-wrap { max-height: 52vh; overflow: auto; }
+.attendance-report-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.attendance-report-table th, .attendance-report-table td { padding: 9px; text-align: left; border-bottom: 1px solid #d5dfd6; }
+.attendance-report-table th { position: sticky; top: 0; background: #e5eee5; }
+.attendance-report [role="status"] { margin: 12px 0; }

@@ -9,6 +9,7 @@ import { checkSession } from "./session.js";
 import { roleHasPermission } from "./role-permissions.js";
 import { getLocationName, listLocations } from "./locations.js";
 import { renderProfilePhoto } from "./profile-photo.js";
+import { initializeAttendanceReport } from "./attendance-report.js";
 
 const pageSize = 35;
 const byId = (id) => document.getElementById(id);
@@ -105,6 +106,8 @@ function openAttendance(user) {
         showMessage("Your account has no assigned location. Ask an administrator to assign one.", true);
         return;
     }
+    initializeAttendanceReport(user, () => parkScoped ? user.park : locationSelect.value || null,
+        () => parkScoped ? (locationNames.get(user.park) || user.park) : (locationSelect.selectedOptions[0]?.textContent || "All Locations"));
 
     const draft = new Map();
     let rows = [];

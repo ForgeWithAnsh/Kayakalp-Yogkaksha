@@ -28,6 +28,7 @@
                 <p id="attendance-scope"></p>
             </div>
             <button id="mark-attendance" class="attendance-primary" type="button" hidden>Mark attendance</button>
+            <button id="attendance-report-open" class="attendance-secondary" type="button" hidden>Download report</button>
         </header>
 
         <p id="attendance-message" class="attendance-message" role="status">Checking access…</p>
@@ -105,6 +106,27 @@
             </section>
         </div>
     </main>
+
+    <dialog id="attendance-report" class="attendance-report" aria-labelledby="attendance-report-title">
+        <h2 id="attendance-report-title">Monthly attendance report</h2>
+        <p id="attendance-report-scope"></p>
+        <div class="attendance-report-filters">
+            <label class="attendance-field">Year <select id="attendance-report-year"></select></label>
+            <label class="attendance-field">Month <select id="attendance-report-month"></select></label>
+            <button id="attendance-report-preview" class="attendance-secondary" type="button">Show preview</button>
+        </div>
+        <p id="attendance-report-status" role="status"></p>
+        <div class="attendance-report-table-wrap">
+            <table class="attendance-report-table">
+                <thead><tr><th scope="col">S. no.</th><th scope="col">Name</th><th scope="col">Days present</th></tr></thead>
+                <tbody id="attendance-report-rows"></tbody>
+            </table>
+        </div>
+        <div class="attendance-report-actions">
+            <button id="attendance-report-close" class="attendance-secondary" type="button">Close</button>
+            <button id="attendance-report-download" class="attendance-primary" type="button" disabled>Download PDF</button>
+        </div>
+    </dialog>
 
     <section id="attendance-edit-bar" class="attendance-edit-bar" aria-label="Attendance editing" hidden>
         <div class="attendance-edit-controls">
