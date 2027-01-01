@@ -365,8 +365,15 @@ service cloud.firestore {
             }
         }
 
+        // Admins can find all logs for a session, including logs belonging to
+        // accounts no longer in the member roster, for session deletion.
+        match /{path=**}/days/{sessionId} {
+            allow list: if hasRole(['admin']);
+        }
+
         match /wellnessSessions/{sessionId} {
             allow get, list: if isApproved();
+            allow delete: if hasRole(['admin']);
             allow create, update: if hasRole(['admin'])
                 && request.resource.data.keys().hasOnly([
                     'date', 'fields', 'status', 'adminEditOpen', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'

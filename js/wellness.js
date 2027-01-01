@@ -1,5 +1,5 @@
 import {
-    addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch
+    addDoc, collection, collectionGroup, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { db } from "./firebase.js";
 import { getSessionDate } from "./date.js";
@@ -664,6 +664,7 @@ async function initializeWellness(user) {
                 close.addEventListener("click", () => void closeSession(item));
                 actions.append(close);
             }
+            if (isAdmin) actions.append(createDeleteSessionButton(item));
             card.append(details, actions);
             if (canManage) renderSessionEntries(today, item, card, todaySessions);
             return card;
@@ -792,6 +793,88 @@ async function initializeWellness(user) {
         }
     }
 
+    function createDeleteSessionButton(item) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "wellness-secondary wellness-end-session";
+        button.textContent = "Delete session";
+        button.addEventListener("click", () => void deleteSession(item, button));
+        return button;
+    }
+
+    async function deleteSession(item, button) {
+        if (!isAdmin || !window.confirm(`Delete this session for ${dateLabel(item.date)}? All its members’ entries and running screenshots will be permanently deleted.`)) return;
+        button.disabled = true;
+        const originalText = button.textContent;
+        let closed = false;
+        let deleted = 0;
+        try {
+            button.textContent = "Finding entries…";
+            const logsQuery = query(collectionGroup(db, "days"), where("date", "==", item.date));
+            // Check the index before changing an open session.
+            await getDocs(logsQuery);
+            const sessionSnapshot = await getDoc(sessionRef(item.id));
+            if (sessionSnapshot.exists() && sessionSnapshot.data().status === "open") {
+                await setDoc(sessionRef(item.id), { ...sessionSnapshot.data(), status: "closed", updatedBy: user.uid, updatedAt: serverTimestamp() });
+                closed = true;
+            }
+            const snapshot = await getDocs(logsQuery);
+            const logs = snapshot.docs.filter((entry) => {
+                const parts = entry.ref.path.split("/");
+                return parts.length === 4 && parts[0] === "wellnessLogs" && parts[2] === "days"
+                    && (entry.data().sessionId || entry.data().date) === item.id;
+            });
+            // Small batches stay within Firestore's security-rule access limits.
+            for (let start = 0; start < logs.length; start += 8) {
+                const batch = writeBatch(db);
+                for (const entry of logs.slice(start, start + 8)) {
+                    batch.delete(doc(entry.ref, "evidence", "running"));
+                    batch.delete(entry.ref);
+                }
+                await batch.commit();
+                deleted += Math.min(8, logs.length - start);
+                button.textContent = `Deleting ${deleted} of ${logs.length}…`;
+            }
+            const access = await getDocs(collection(sessionRef(item.id), "memberEditAccess"));
+            for (let start = 0; start < access.docs.length; start += 100) {
+                const batch = writeBatch(db);
+                access.docs.slice(start, start + 100).forEach((entry) => batch.delete(entry.ref));
+                await batch.commit();
+            }
+            if (sessionSnapshot.exists()) {
+                const batch = writeBatch(db);
+                batch.delete(sessionRef(item.id));
+                await batch.commit();
+            }
+            if (selectedSessionId === item.id) {
+                stopTargetEditListener?.();
+                selectedSessionId = null;
+                session = null;
+                loadedEntry = null;
+                editor.hidden = true;
+            }
+            await loadTodaySession();
+            if (canManage) {
+                watchTodaySubmissions();
+                await loadStaffDates();
+                if (!byId("wellnessDateResults").hidden) await showDateEntries(item.date);
+            }
+            sessionStatusMessage.textContent = "Session and its entries deleted.";
+            byId("wellnessDateResultsStatus").textContent = "Session and its entries deleted.";
+        } catch (error) {
+            console.error("Could not delete session", error);
+            const detail = error.code === "failed-precondition" ? "The session index is not ready. Try again after it finishes building." : error.message;
+            const message = `Could not finish deleting the session.${closed ? " The session was closed." : ""}${deleted ? ` ${deleted} entries were deleted.` : ""} ${detail || "Try again."}`;
+            sessionStatusMessage.textContent = message;
+            byId("wellnessDateResultsStatus").textContent = message;
+            window.alert(message);
+            if (closed || deleted) await loadTodaySession().catch(() => {});
+        } finally {
+            button.disabled = false;
+            button.textContent = originalText;
+        }
+    }
+
     async function closeSession(item) {
         if (!item || !window.confirm("End this session? Members will no longer be able to submit.")) return;
         try {
@@ -908,7 +991,9 @@ async function initializeWellness(user) {
             const list = document.createElement("ul");
             list.className = "wellness-history";
             list.replaceChildren(...matching.map(({ member, entry }) => createHistoryRow(entry, true, member)));
-            card.append(title, fields, submitted, list);
+            card.append(title, fields, submitted);
+            if (isAdmin) card.append(createDeleteSessionButton(item));
+            card.append(list);
             return card;
         }));
     }
