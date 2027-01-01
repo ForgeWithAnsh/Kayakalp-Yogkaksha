@@ -971,7 +971,6 @@ async function initializeWellness(user) {
                 if (!byId("wellnessDateResults").hidden) await showDateEntries(item.date);
             }
             sessionStatusMessage.textContent = "Session and its entries deleted.";
-            byId("wellnessDateResultsStatus").textContent = "Session and its entries deleted.";
             return true;
         } catch (error) {
             console.error("Could not delete session", error);
@@ -1085,6 +1084,14 @@ async function initializeWellness(user) {
         });
         cacheSessionLabels(sessions);
         dateEntriesByDate.set(date, entries);
+        if (!sessions.length) {
+            byId("wellnessDateResults").hidden = true;
+            byId("wellnessDateResultsTitle").textContent = "";
+            delete byId("wellnessDateResultsTitle").dataset.date;
+            byId("wellnessDateResultsStatus").textContent = "";
+            dateEntries.replaceChildren();
+            return;
+        }
         byId("wellnessDateResults").hidden = false;
         byId("wellnessDateResultsTitle").textContent = `Sessions for ${dateLabel(date)}`;
         byId("wellnessDateResultsTitle").dataset.date = date;
