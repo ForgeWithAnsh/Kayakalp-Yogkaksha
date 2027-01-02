@@ -307,6 +307,13 @@ Add location|स्थान जोड़ें
 `;
 
 const more = `
+Most present|सबसे अधिक उपस्थित
+Least present|सबसे कम उपस्थित
+Most absent|सबसे अधिक अनुपस्थित
+Least absent|सबसे कम अनुपस्थित
+Most unmarked|सबसे अधिक बिना दर्ज
+Monthly totals by location|स्थान के अनुसार मासिक कुल
+Could not load locations. Close and reopen the report to retry.|स्थान लोड नहीं हुए। रिपोर्ट बंद करके फिर खोलें।
 Show password|पासवर्ड दिखाएँ
 Hide password|पासवर्ड छिपाएँ
 This account is disabled. Contact the organizer.|यह खाता निष्क्रिय है। आयोजक से संपर्क करें।

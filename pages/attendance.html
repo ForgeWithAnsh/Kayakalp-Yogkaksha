@@ -115,11 +115,22 @@
         <div class="attendance-report-filters">
             <label class="attendance-field">Year <select id="attendance-report-year"></select></label>
             <label class="attendance-field">Month <select id="attendance-report-month"></select></label>
+            <label class="attendance-field">Location <select id="attendance-report-location"></select></label>
+            <label class="attendance-field">Sort by
+                <select id="attendance-report-sort">
+                    <option value="name">Name (A–Z)</option>
+                    <option value="present-desc">Most present</option>
+                    <option value="present-asc">Least present</option>
+                    <option value="absent-desc">Most absent</option>
+                    <option value="absent-asc">Least absent</option>
+                    <option value="unmarked-desc">Most unmarked</option>
+                </select>
+            </label>
         </div>
         <p id="attendance-report-status" role="status"></p>
         <div class="attendance-report-table-wrap">
             <table class="attendance-report-table">
-                <thead><tr><th scope="col">S. no.</th><th scope="col">Name</th><th scope="col">Total days present</th></tr></thead>
+                <thead><tr><th scope="col">S. no.</th><th scope="col">Name</th><th scope="col">Present</th><th scope="col">Absent</th><th scope="col">Unmarked</th></tr></thead>
                 <tbody id="attendance-report-rows"></tbody>
             </table>
         </div>

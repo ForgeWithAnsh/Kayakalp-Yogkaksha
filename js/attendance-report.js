@@ -1,6 +1,7 @@
 import { loadAttendanceRecords, loadMembers } from "./attendance-data.js";
 import { getAttendanceStatus } from "./attendance-model.js";
 import { getSessionDate } from "./date.js";
+import { listLocations } from "./locations.js";
 
 const byId = (id) => document.getElementById(id);
 const months = Array.from({ length: 12 }, (_, index) =>
@@ -8,7 +9,11 @@ const months = Array.from({ length: 12 }, (_, index) =>
 
 async function loadMonth(year, month, park, role) {
     const members = await loadMembers({ park, role });
-    const names = new Map(members.map((member) => [member.uid, member]));
+    const byMember = new Map(members.map((member) => [member.uid, {
+        name: member.fullName || member.memberId || "Unknown member",
+        id: member.memberId || "",
+        present: 0, absent: 0, unmarked: 0
+    }]));
     const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
     const records = [];
     for (let start = 1; start <= days; start += 6) {
@@ -19,19 +24,25 @@ async function loadMonth(year, month, park, role) {
         }));
         records.push(...results);
     }
-    const present = new Map();
-    for (const { day, rows } of records) {
+    for (const { rows } of records) {
         for (const record of rows) {
-            if (getAttendanceStatus(record) !== "present") continue;
-            const member = names.get(record.uid);
-            if (!present.has(record.uid)) present.set(record.uid, {
-                name: record.fullName || member?.fullName || record.memberId || member?.memberId || "Unknown member",
-                days: []
-            });
-            present.get(record.uid).days.push(day);
+            const member = byMember.get(record.uid);
+            if (!member) continue;
+            const status = getAttendanceStatus(record);
+            member[status]++;
         }
     }
-    return [...present.values()].sort((a, b) => a.name.localeCompare(b.name, "en-IN"));
+    // Missing records are not absences. Count explicitly unmarked records only.
+    return [...byMember.values()];
+}
+
+function sortRows(rows, order) {
+    const alphabetical = (a, b) => a.name.localeCompare(b.name, "en-IN", { sensitivity: "base" })
+        || a.id.localeCompare(b.id, "en-IN", { numeric: true });
+    const [field, direction] = order.split("-");
+    return [...rows].sort((a, b) =>
+        (["present", "absent", "unmarked"].includes(field) ? (a[field] - b[field]) * (direction === "desc" ? -1 : 1) : 0)
+        || alphabetical(a, b));
 }
 
 function wrapText(context, text, width) {
@@ -71,22 +82,25 @@ function drawPages(rows, title, scope) {
         context.font = "bold 22px system-ui, sans-serif";
         context.fillText("S. no.", 78, 222);
         context.fillText("Name", 175, 222);
-        context.fillText("Total days present", 610, 222);
+        context.fillText("Present", 650, 222);
+        context.fillText("Absent", 835, 222);
+        context.fillText("Unmarked", 1000, 222);
         y = 238;
         pages.push(canvas);
     }
     newPage();
     rows.forEach((row, index) => {
         context.font = "22px system-ui, sans-serif";
-        const names = wrapText(context, row.name, 415);
-        const days = [String(row.days.length)];
-        const height = Math.max(names.length, days.length) * 30 + 20;
+        const names = wrapText(context, row.name, 440);
+        const height = names.length * 30 + 20;
         if (y + height > 1670) newPage();
         context.font = "22px system-ui, sans-serif";
         context.fillStyle = "#172c22";
         context.fillText(String(index + 1), 78, y + 30);
         names.forEach((line, n) => context.fillText(line, 175, y + 30 + n * 30));
-        days.forEach((line, n) => context.fillText(line, 610, y + 30 + n * 30));
+        context.fillText(String(row.present), 650, y + 30);
+        context.fillText(String(row.absent), 835, y + 30);
+        context.fillText(String(row.unmarked), 1000, y + 30);
         y += height;
         context.fillStyle = "#d4ded6";
         context.fillRect(64, y - 1, 1112, 1);
@@ -147,19 +161,48 @@ export function initializeAttendanceReport(user, getPark, getScope) {
     const download = byId("attendance-report-download");
     const status = byId("attendance-report-status");
     const body = byId("attendance-report-rows");
+    const location = byId("attendance-report-location");
+    const sort = byId("attendance-report-sort");
     const [currentYear, currentMonth] = getSessionDate().split("-").map(Number);
     let report = null;
+    let loadedRows = [];
+    let request = 0;
+    const host = user.role === "host";
+    location.disabled = host;
+    location.replaceChildren(new Option(host ? getScope() : "All Locations", host ? user.park : ""));
+    const locationsReady = host ? Promise.resolve() : listLocations({ includeInactive: true }).then((items) => {
+        location.replaceChildren(new Option("All Locations", ""), ...items.map((item) => new Option(item.name, item.id)));
+        location.value = getPark() || "";
+    }).catch(() => { status.textContent = "Could not load locations. Close and reopen the report to retry."; });
     year.replaceChildren(...Array.from({ length: currentYear - 1899 }, (_, i) =>
         new Option(String(currentYear - i), String(currentYear - i))));
     month.replaceChildren(...months.map((name, i) => new Option(name, String(i))));
     open.hidden = false;
     function invalidate() {
         report = null;
+        loadedRows = [];
         download.disabled = true;
         body.replaceChildren();
         status.textContent = "Loading monthly attendance…";
     }
+    function renderRows() {
+        if (!report) return;
+        const rows = sortRows(loadedRows, sort.value);
+        report.rows = rows;
+        body.replaceChildren(...rows.map((row, index) => {
+            const tr = document.createElement("tr");
+            for (const value of [index + 1, row.name, row.present, row.absent, row.unmarked]) {
+                const cell = document.createElement("td");
+                cell.textContent = value;
+                tr.append(cell);
+            }
+            return tr;
+        }));
+        download.disabled = !rows.length;
+        status.textContent = rows.length ? `${rows.length} members` : "No members found for this location.";
+    }
     async function showPreview() {
+        const ticket = ++request;
         invalidate();
         const selectedYear = Number(year.value);
         const selectedMonth = Number(month.value);
@@ -167,37 +210,33 @@ export function initializeAttendanceReport(user, getPark, getScope) {
             status.textContent = "Choose the current month or an earlier month.";
             if (selectedMonth > currentMonth - 1) return;
         }
-        const park = getPark();
-        const scope = getScope();
-        year.disabled = month.disabled = true;
+        const park = host ? user.park : location.value || null;
+        const scope = location.selectedOptions[0]?.textContent || getScope();
+        year.disabled = month.disabled = location.disabled = true;
         status.textContent = "Loading monthly attendance…";
         try {
             const rows = await loadMonth(selectedYear, selectedMonth, park, user.role);
+            if (ticket !== request) return;
+            loadedRows = rows;
             report = { rows, title: `${months[selectedMonth]} ${selectedYear}`, scope, year: selectedYear, month: selectedMonth };
-            body.replaceChildren(...rows.map((row, index) => {
-                const tr = document.createElement("tr");
-                for (const value of [index + 1, row.name, row.days.length]) {
-                    const cell = document.createElement("td");
-                    cell.textContent = value;
-                    tr.append(cell);
-                }
-                return tr;
-            }));
-            status.textContent = rows.length ? `${rows.length} members with at least one present day.` : "No present attendance found for this month.";
-            download.disabled = !rows.length;
+            renderRows();
         } catch (error) {
             status.textContent = `Could not load the report${error.code ? ` (${error.code})` : ""}. Try again.`;
-        } finally { year.disabled = month.disabled = false; }
+        } finally { if (ticket === request) { year.disabled = month.disabled = false; location.disabled = host; } }
     }
-    open.addEventListener("click", () => {
+    open.addEventListener("click", async () => {
+        await locationsReady;
+        if (!host) location.value = getPark() || "";
         year.value = String(currentYear);
         month.value = String(currentMonth - 1);
-        byId("attendance-report-scope").textContent = getScope();
+        byId("attendance-report-scope").textContent = "Monthly totals by location";
         dialog.showModal();
         void showPreview();
     });
     year.addEventListener("change", () => void showPreview());
     month.addEventListener("change", () => void showPreview());
+    location.addEventListener("change", () => void showPreview());
+    sort.addEventListener("change", renderRows);
     byId("attendance-report-close").addEventListener("click", () => dialog.close());
     download.addEventListener("click", async () => {
         if (!report) return;
